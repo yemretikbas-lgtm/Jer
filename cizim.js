@@ -6,7 +6,7 @@ const CIZIM = (() => {
   const gecerli = c => Array.isArray(c) ? c.filter(x => TUR.includes(x?.tur) && Array.isArray(x.n) && x.n.length >= (x.tur === 'yazi' ? 1 : 2) && x.n.length <= 5000 && x.n.every(p => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && v >= 0 && v <= 1)) && (x.tur !== 'yazi' || typeof x.m === 'string' && x.m.trim() && x.m.length <= 200)) : [];
   // Yazı kutusunun ölçüsü: uzun ad iki veya üç satıra bölünür, kutu görüntünün dışına taşmaz.
   function yaziKutu(g, w, h, c) {
-    const b = Math.max(12, Math.max(w, h) / 44); g.font = `bold ${b}px "Times New Roman", Times, serif`;
+    const b = Math.max(12, Math.max(w, h) / 32); g.font = `bold ${b}px "Times New Roman", Times, serif`;
     const satir = [];
     for (const s of c.m.split(/\s+/)) { const t = satir.length ? satir.at(-1) + ' ' + s : s; if (satir.length && g.measureText(t).width <= w * .42) satir[satir.length - 1] = t; else satir.push(s); }
     const kw = Math.max(...satir.map(s => g.measureText(s).width)) + b * .8, kh = satir.length * b * 1.18 + b * .5;
@@ -105,6 +105,8 @@ const CIZIM = (() => {
   }
   function yaziEkle(m) {
     m = m.trim().slice(0, 200); if (!m) return;
+    // Aynı yazı ikinci kez eklenmez, eklenmiş olan seçilir.
+    secili = liste.find(x => x.tur === 'yazi' && x.m === m) || null; if (secili) return boya();
     // Yeni yazı ortaya gelir; üst üste binmesin diye her biri biraz aşağı konur.
     secili = { tur: 'yazi', m, n: [[.5, Math.min(.9, .2 + .1 * (liste.filter(x => x.tur === 'yazi').length % 8))]] }; liste.push(secili); boya();
   }

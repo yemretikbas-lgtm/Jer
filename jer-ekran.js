@@ -187,13 +187,14 @@ async function jerGorseller(k, d) {
       if (k.uydu?.gid && k.uydu.gid !== once) for (const depo of ['taslak', 'etutler']) { const x = await islem(depo, 'readonly', s => s.get(k.id)); if (x) { (x.etut || x).uydu = k.uydu; await islem(depo, 'readwrite', s => s.put(x)); } }
     }
   } catch (x) { console.warn(x); eksik++; }
-  for (const f of k.fotolar) try { fotolar.push({ bina: f.bina, yazi: f.yazi, blob: await jerKucult(await fotoGorsel(f), 1000) }); } catch (x) { console.warn(x); eksik++; }
+  for (const f of k.fotolar) try { fotolar.push({ bina: f.bina, yazi: f.yazi, blob: await jerKucult(await fotoGorsel(f.yazi ? { ...f, cizim: [...f.cizim, { tur: 'yazi', m: f.yazi.slice(0, 200), n: [[0, 1]] }] } : f), 1000) }); } catch (x) { console.warn(x); eksik++; }
   return { uydu, fotolar, eksik };
 }
 $('jerYap').onclick = async () => {
   const b = $('jerYap'), yazi = b.textContent, d = jerVeri(); let n = 0;
   b.disabled = true; b.textContent = 'Hazırlanıyor…';
   try {
+    d.logo = await fetch('./afad.jpg').then(r => r.ok ? r.blob() : null).catch(() => null);
     d.gorseller = k => jerGorseller(k, d);
     const r = await JER.word(d, () => { b.textContent = `${++n}/${d.etutler.length} etüt…`; });
     dosyaHazir(r.blob, jerAd('docx'), 'JER hazır', (r.eksik ? `${r.eksik} görüntü eklenemedi. ` : '') + 'İmzadan önce metni ve çizelgeleri kontrol et.');

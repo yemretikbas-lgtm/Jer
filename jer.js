@@ -106,7 +106,7 @@ const JER = (() => {
     if (jeo.bina) p.push(`${say(jeo)} önlem yönünden değerlendirilmesi amacıyla olayın geliştiği alanda jeolojik-jeoteknik çalışmaların ${olur} kapsamında yaptırılarak nihai kararın verilmesi gerektiği kanaatine varılmıştır.`);
     if (sev.bina) p.push(`${say(sev)} bulunduğu alanda ilgili vatandaşlarca şev düzenlemesi yapılması ve yüzey sularının drenajının sağlanması gerekmektedir.`);
     if (yok.bina) p.push(`${say(yok)} inceleme tarihi itibarıyla meydana gelen olaylardan etkilenmediği değerlendirilmiştir.`);
-    if (l.some(x => x.no)) p.push('Nakil, KEP ve Önlem önerilen konut sahiplerine ait isim listesi EK-1\'de verilmiştir.');
+    if (l.some(x => x.no)) p.push(`${ve([n.bina && 'Nakil', kep.bina && 'KEP', (on.bina || jeo.bina) && 'Önlem'].filter(Boolean))} önerilen konut sahiplerine ait isim listesi EK-1'de verilmiştir.`);
     return { giris, p };
   }
 
@@ -123,6 +123,10 @@ const JER = (() => {
     if (celiski) x.push(`${celiski} binada karar ile seçilen olay veya etki birbirini tutmuyor.`);
     const noktasiz = d.etutler.reduce((t, k) => t + SAHA.binalar(k).filter(b => !b.q).length, 0);
     if (noktasiz) x.push(`${noktasiz} binanın yeri haritada işaretlenmemiş; uydu görüntüsünde adı çıkmaz.`);
+    const tc = new Map(), kisiler = l.flatMap(y => binaKisi(y.b)).filter(p => p.tc);
+    for (const p of kisiler) tc.set(p.tc, (tc.get(p.tc) || new Set()).add(adYaz(p.ad)));
+    for (const s of tc.values()) if (s.size > 1) x.push(`${ve([...s])} için aynı T.C. kimlik no girilmiş.`);
+    for (const koy of d.koyler) { const y = d.yer[koy]; if (+y?.hane && +y.nufus && +y.hane >= +y.nufus) x.push(`${yerAd(koy)}: hane sayısı (${y.hane}) nüfustan (${y.nufus}) küçük olmalı.`); if (/\[(etüt tarihi|rapor tarihi|olur tarihi|olur sayısı|kaçıncı| )\]/.test(y?.onceki || '')) x.push(`${yerAd(koy)}: önceki çalışmalarda [ ] ile boş kalan yer var.`); }
     if (!d.afetTarihi) x.push('Afetin tarihi girilmemiş.');
     if (!d.raporTarihi) x.push('Rapor tarihi girilmemiş.');
     if (!d.aydes) x.push('AYDES olay no girilmemiş.');
@@ -165,19 +169,22 @@ const JER = (() => {
       return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${no}" name="Görsel ${no}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${no}" name="Görsel ${no}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rG${no}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     }
     const orta = (ham, birlikte) => `<w:p><w:pPr>${birlikte ? '<w:keepNext/>' : ''}<w:spacing w:before="60" w:after="40"/><w:jc w:val="center"/></w:pPr>${ham}</w:p>`;
+    // İkişer fotoğraf, kırpılmadan aynı yükseklikte yan yana gelir.
     async function fotolar(liste) {
-      const s = [];
+      const EN = 6050000, ARA = 40000;
       for (let i = 0; i < liste.length; i += 2) {
-        const cift = liste.slice(i, i + 2), h = [];
-        for (const x of cift) h.push(hucre('', cift.length === 1 ? 9638 : 4819, { genis: cift.length === 1 ? 2 : 0, ham: orta(await resim(x.blob, cift.length === 1 ? 4300000 : 2950000, cift.length === 1 ? 3200000 : 3000000)) + (x.yazi ? P(x.yazi, { hiza: 'center', boy: 18, sonra: 40 }) : '') }));
-        s.push(satir(h));
+        const cift = liste.slice(i, i + 2), oran = [];
+        for (const x of cift) { const [w, h] = await boyut(x.blob); oran.push(w / h); }
+        const boy = Math.min((EN - ARA) / oran.reduce((a, b) => a + b), cift.length === 1 ? 3300000 : 3000000), r = [];
+        for (const x of cift) r.push(await resim(x.blob, EN, boy));
+        g.push(orta(r.join('<w:r><w:rPr><w:sz w:val="8"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>')));
       }
-      if (s.length) g.push(tablo([4819, 4819], s, { cizgisiz: true }), P('', { sonra: 60 }));
     }
 
     // 1. sayfa
-    for (const s of ['T.C.', 'RİZE VALİLİĞİ', 'İl Afet ve Acil Durum Müdürlüğü']) g.push(P(s, { hiza: 'center', kalin: true, sonra: 0 }));
-    g.push(P('JEOLOJİK ETÜT RAPORU', { hiza: 'center', kalin: true, once: 200, sonra: 200 }));
+    const antet = ['T.C.', 'RİZE VALİLİĞİ', 'İl Afet ve Acil Durum Müdürlüğü'].map(s => P(s, { hiza: 'center', kalin: true, sonra: 0 })).join('') + P('JEOLOJİK ETÜT RAPORU', { hiza: 'center', kalin: true, once: 160, sonra: 120 });
+    // Sağdaki boş hücre, başlık sayfaya ortalansın diye ve ikinci logo eklenebilsin diye durur.
+    g.push(tablo([2000, 5638, 2000], [satir([hucre('', 2000, { ham: d.logo ? orta(await resim(d.logo, 1150000, 700000)) : P('') }), hucre('', 5638, { ham: antet }), hucre('', 2000)])], { cizgisiz: true }), P('', { sonra: 40 }));
     const et = d.etutler.map(k => k.etutTarihi).filter(Boolean).sort(), aralik = et.length ? tarih(et[0]) + (et.at(-1) !== et[0] ? '-' + tarih(et.at(-1)) : '') : '-';
     const belde = [...new Set(koyler.map(k => k.match(/\((.+)\)/)?.[1]).filter(Boolean))];
     const say = a => koyler.length === 1 ? d.yer[koyler[0]]?.[a] || '-' : koyler.map(k => d.yer[k]?.[a] ? `${yerAd(k)}: ${d.yer[k][a]}` : '').filter(Boolean).join('\n') || '-';
@@ -185,7 +192,7 @@ const JER = (() => {
     const sag = [['AFETİN TÜRÜ', buyuk(d.afet.join(', ')) || '-'], ['AFETİN TARİHİ', tarih(d.afetTarihi) || '-'], ['ETÜT TARİHİ', aralik], ['RAPOR TARİHİ', tarih(d.raporTarihi) || '-'], ['AYDES OLAY NO', d.aydes || '-']];
     const G4 = [1900, 2919, 2100, 2719];
     g.push(tablo(G4, [satir([hucre('YERLEŞİM YERİ BİLGİLERİ', 4819, { genis: 2, kalin: true, hiza: 'center' }), hucre('RAPOR BİLGİLERİ', 4819, { genis: 2, kalin: true, hiza: 'center' })]),
-      ...Array.from({ length: Math.max(sol.length, sag.length) }, (_, i) => satir([...(sol[i] || ['', '']), ...(sag[i] || ['', ''])].map((v, j) => hucre(v, G4[j], { kalin: j % 2 === 0 }))))]));
+      ...Array.from({ length: Math.max(sol.length, sag.length) }, (_, i) => satir([...(sol[i] || ['', '']), ...(sag[i] || ['', ''])].map((v, j) => hucre(v, G4[j], { kalin: j % 2 === 0, boy: 22 }))))]));
     g.push(B('1. AMAÇ VE KAPSAM:'));
     const olurlu = d.olurTarih || d.olurSayi || l.some(x => x.no), yer = `${baslik(d.ilce)} ilçesi ${yerler(koyler)}`;
     const tek = l.length === 1 ? sahipler(l[0].b) : [];
@@ -207,9 +214,9 @@ const JER = (() => {
         binaMetni(b, d).forEach((s, n) => g.push(G((n ? '' : `**3.${++no}.** `) + s)));
         if (!i) {
           for (const s of [k.not, k.ekNot].flatMap(s => String(s || '').split(/\n+/))) if (s.trim()) g.push(G(s.trim()));
-          if (r.uydu) g.push(orta(await resim(r.uydu, 5200000, 3900000)));
         }
         await fotolar(r.fotolar.filter(x => (x.bina ?? 0) === i));
+        if (!i && r.uydu) g.push(orta(await resim(r.uydu, 5400000, 4050000)));
       }
     }
     // Özet çizelge
@@ -222,7 +229,7 @@ const JER = (() => {
     // İmza ve onay
     const ekip = [...new Set(d.etutler.flatMap(k => k.ekip))];
     g.push(P('', { sonra: 300 }));
-    for (let i = 0; i < ekip.length; i += 3) { const x = ekip.slice(i, i + 3), w = Math.floor(9638 / x.length); g.push(tablo(x.map(() => w), [satir(x.map(a => hucre(`\n\n${adYaz(a)}\n${d.unvan[a] || ''}`, w, { hiza: 'center', boy: 22 })))], { cizgisiz: true })); }
+    for (let i = 0; i < ekip.length; i += 3) { const x = ekip.slice(i, i + 3), w = Math.floor(9638 / x.length); g.push(tablo(x.map(() => w), [satir(x.map(a => hucre(`\n\n${adYaz(a)}\n${(d.unvan[a] || '').replace(/ mühendisi$/i, ' Müh.')}`, w, { hiza: 'center', boy: 20 })))], { cizgisiz: true })); }
     g.push(P('', { sonra: 300 }));
     const G0 = [1700, 4238, 1850, 1850], yil = (d.raporTarihi || '').slice(0, 4) || '20..';
     g.push(tablo(G0, [satir([hucre('T.C.\nRİZE VALİLİĞİ\nİL AFET VE ACİL DURUM MÜDÜRLÜĞÜ', 9638, { genis: 4, hiza: 'center', boy: 22 })]),
@@ -288,7 +295,7 @@ const JER = (() => {
       const kelime = s.match(/\p{L}{4,}/gu) || [], sayisal = /\d{2}\.\d{2}\.\d{4}|\d{3,}/.test(s);
       if (!kelime.some(k => /[aeıioöuü]/i.test(k) && k.slice(1) !== buyuk(k.slice(1))) && !sayisal && !/^\W*2\s*[.,]\s*\d/.test(s)) continue;
       if (/^\d{1,3}$/.test(s)) continue;
-      const devam = p.length && (acik || /^["'’]?\p{Ll}/u.test(s) || !/[.:!?)"”]$/.test(p.at(-1))) && !/^\W*2\s*[.,]\s*\d/.test(s) && !/^\W*2\s*[.,]\s*\d+\s*[.,]?.{0,40}$/.test(p.at(-1));
+      const devam = p.length && (acik || /^["'’‘“”]*\s?\p{Ll}/u.test(s) || !/[.:!?)"”]$/.test(p.at(-1))) && !/^\W*2\s*[.,]\s*\d/.test(s) && !/^\W*2\s*[.,]\s*\d+\s*[.,]?.{0,40}$/.test(p.at(-1));
       if (devam) p[p.length - 1] = p.at(-1).replace(/-$/, '') + (/-$/.test(p.at(-1)) ? '' : ' ') + s; else p.push(s);
       acik = true;
     }
