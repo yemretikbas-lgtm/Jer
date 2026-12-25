@@ -1,0 +1,26 @@
+ETÜT VE JER v0.9.0 - KURULUM
+
+Bu uygulama "Etüt Notları"ndan ayrıdır. Eski depoya yüklemeyin; eski uygulama ve kayıtları olduğu gibi kalır.
+
+1. https://github.com/new adresinde "jer" adıyla Public bir depo açın.
+2. ZIP'i açın, içindeki BÜTÜN dosyaları deponun ana dizinine yükleyin (ZIP'in kendisini değil) ve "Commit changes" deyin.
+3. Settings > Pages > Branch: main, klasör: /(root) > Save.
+4. Bir iki dakika sonra https://<kullanıcı-adı>.github.io/jer/ adresini telefonda açın, Ana Ekran'a ekleyin.
+5. İlk açılışta internet varken bir iki dakika bekleyin; okuma dosyaları iner, sonra çevrimdışı çalışır.
+6. Eski etütleri taşımak için: Etüt Notları'nda "Yedekle", yeni uygulamada "Yedekten al". Bu bir kopyadır, eskisi silinmez.
+
+JER HAZIRLAMA
+- Binalar sekmesi: her binanın kararını, "JER bilgileri" altında arazi, olay, etki, hasar ve ada/parselini seçin.
+- Kişi penceresinde "JER için" bölümü EK-1 çizelgesini doldurur.
+- "Heyelanı haritada çiz": tek parmak çizer, iki parmak kaydırır ve yakınlaştırır.
+- Fotoğrafın üzerindeki "Çiz, yaz": yazı, kırmızı kalem, alan ve ok. Yazı parmakla taşınır.
+- Çıktı > JER: aynı ilçenin mahalleleri tek raporda toplanır, her köy ayrıdır.
+- "Son JER'i yükle": önceki çalışmalar okunur, yüklenen JER sona cümle olarak eklenir. Tarihleri ve sayıları PDF ile karşılaştırın; otomatik okumada hata olabilir.
+- Girilmeyen bilgi raporda [ ] içinde kalır. Rapor taslaktır, imzadan önce kontrol edilmelidir.
+- EK-2 haritasını uygulama çizmez; yaklaşık bina noktalarını tablo ve KML olarak verir.
+
+VERİ VE GİZLİLİK
+- Nüfus TÜİK 2025 verisidir (nufus.js). Hane sayısı köy bazında yayımlanmadığı için elle girilir.
+- Kayıtlar yalnız telefondadır; Yedekle JER bilgilerini de içerir. Yedekte ve EK-1'de T.C. kimlik no bulunur; yedek, JER veya dilekçe dosyalarını GitHub'a yüklemeyin.
+- ekip.js içindeki isimler herkese açık depoda görünür.
+- Uydu görüntüsü Esri World Imagery'dir; raporda kullanım için kurum lisansını doğrulayın.
