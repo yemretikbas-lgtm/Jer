@@ -229,7 +229,7 @@ const JER = (() => {
     // İmza ve onay
     const ekip = [...new Set(d.etutler.flatMap(k => k.ekip))];
     g.push(P('', { sonra: 300 }));
-    for (let i = 0; i < ekip.length; i += 3) { const x = ekip.slice(i, i + 3), w = Math.floor(9638 / x.length); g.push(tablo(x.map(() => w), [satir(x.map(a => hucre(`\n\n${adYaz(a)}\n${(d.unvan[a] || '').replace(/ mühendisi$/i, ' Müh.')}`, w, { hiza: 'center', boy: 20 })))], { cizgisiz: true })); }
+    for (let i = 0; i < ekip.length; i += 3) { const x = ekip.slice(i, i + 3), uz = x.map(a => Math.max(16, adYaz(a).length)), top = uz.reduce((a, b) => a + b), gw = uz.map(u => Math.floor(9638 * u / top)); g.push(tablo(gw, [satir(x.map((a, n) => hucre(`\n\n${adYaz(a)}\n${(d.unvan[a] || '').replace(/ mühendisi$/i, ' Müh.')}`, gw[n], { hiza: 'center', boy: 20 })))], { cizgisiz: true })); }
     g.push(P('', { sonra: 300 }));
     const G0 = [1700, 4238, 1850, 1850], yil = (d.raporTarihi || '').slice(0, 4) || '20..';
     g.push(tablo(G0, [satir([hucre('T.C.\nRİZE VALİLİĞİ\nİL AFET VE ACİL DURUM MÜDÜRLÜĞÜ', 9638, { genis: 4, hiza: 'center', boy: 22 })]),
