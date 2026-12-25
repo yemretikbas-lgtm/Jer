@@ -208,3 +208,14 @@ button,input,select{max-width:100%}
 .jer-uyari .iyi{color:var(--ok);font-weight:700}
 #jerBaslik{outline:0}#jerAcBtn{margin-top:12px}
 #kisiJer{margin-bottom:14px}
+.kalip{margin-top:4px}.kalip summary{margin:8px 0;min-height:44px;display:flex;align-items:center;color:var(--brand)}
+.kalip summary::after{content:"";width:8px;height:8px;margin-left:10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}.kalip details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.kalip summary::-webkit-details-marker{display:none}
+.kalip .chip{min-height:44px;padding:6px 11px;font-size:14px}.kalip details .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.kalip details .chip{padding:4px 2px;font-size:13px}
+.kalip-liste{margin-top:10px;border-top:1px solid var(--line)}
+.kalip-liste button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;font-size:15px;line-height:1.4}
+.kalip-liste button:active{background:var(--soft)}
+.kalip-liste i{font-style:normal;color:var(--brand);background:var(--soft);border-radius:5px;padding:0 5px}
+.kalip-bosluk{position:sticky;bottom:0;margin-top:10px;padding:10px 12px max(10px,env(safe-area-inset-bottom));background:#fff7e6;border:1px solid #ead3a5;border-radius:12px;font-size:15px}
+.kalip-bosluk .row{margin:0;font-weight:600}.kalip-bosluk p{margin:4px 0 8px}.kalip-bosluk b{background:#ead3a5;border-radius:5px;padding:0 5px}
+.kalip-yaz{display:flex;gap:8px}.kalip-yaz .btn{flex:none}

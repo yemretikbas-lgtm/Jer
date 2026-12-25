@@ -1,4 +1,4 @@
-ETÜT VE JER v0.9.1 - KURULUM
+ETÜT VE JER v0.10.0 - KURULUM
 
 Bu uygulama "Etüt Notları"ndan ayrıdır. Eski depoya yüklemeyin; eski uygulama ve kayıtları olduğu gibi kalır.
 
@@ -13,6 +13,7 @@ GÜNCELLEME (0.9.0 kuruluysa): bu ZIP'teki dosyaları aynı depoya yeniden yükl
 
 JER HAZIRLAMA
 - Binalar sekmesi: her binanın kararını, "JER bilgileri" altında arazi, olay, etki, hasar ve ada/parselini seçin.
+- Hazır kalıplar: saha notu, ek notlar ve hasar alanının altındadır. Cümleye dokununca eklenir, boşluklar dokunarak veya yazarak doldurulur. Kalıplar kaliplar.js dosyasındadır; bu dosya herkese açıktır, isim yazmayın.
 - Kişi penceresinde "JER için" bölümü EK-1 çizelgesini doldurur.
 - "Heyelanı haritada çiz": tek parmak çizer, iki parmak kaydırır ve yakınlaştırır.
 - Fotoğrafın üzerindeki "Çiz, yaz": yazı, kırmızı kalem, alan ve ok. Yazı parmakla taşınır.

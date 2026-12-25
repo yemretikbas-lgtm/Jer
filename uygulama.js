@@ -321,6 +321,7 @@ const jerBina = j => {
     <div class="label">Olay (birden çok seçilebilir)</div><div class="chips">${JER.OLAY.map(o => chip('jolay', o, j.olay.includes(o))).join('')}</div>
     <div class="iki">${['etki', 'hasar'].map(a => jerKutu(a, j)).join('')}</div>
     <label>Hasar veya ek gözlem<textarea rows="2" data-jer="hasarNot" placeholder="Rapora yazdığın gibi girer">${esc(j.hasarNot)}</textarea></label>
+    <div id="hasarKalip"></div>
     <div class="iki"><label>Ada<input data-jer="ada" inputmode="numeric" autocomplete="off" value="${esc(j.ada)}"></label><label>Parsel<input data-jer="parsel" inputmode="numeric" autocomplete="off" value="${esc(j.parsel)}"></label></div></details>`;
 };
 $('binaDetay').addEventListener('input', ev => {
@@ -348,6 +349,7 @@ function cizBinalar() {
     <div class="row line"><span class="label">Bodrum</span><button type="button" class="chip" data-bodrum aria-pressed="${bodrum}">${bodrum ? 'Bodrum var' : 'Bodrum yok'}</button></div>
     ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}
     ${jerBina(b.jer)}`;
+  KALIP.kur($('hasarKalip'), $('binaDetay').querySelector('[data-jer=hasarNot]'), 'hasar', ['Yapı hasarı', ...KALIPLAR.map(k => k.ad).filter(k => k !== 'Yapı hasarı' && k !== 'Öneri')]);
   cizUydu();
 }
 
@@ -517,7 +519,7 @@ function formAc(k, eski) {
   e = yukselt(k); kayitli = eski; ilkHal = null; delete e._taslak; delete e._kayitli;
   $('gpsStatus').textContent = '';
   $('dilekceTarihi').value = e.dilekceTarihi; $('etutTarihi').value = e.etutTarihi; $('dilekceTarihi').max = $('etutTarihi').max = gun();
-  $('notInput').value = e.not || ''; $('ekNotInput').value = e.ekNot || '';
+  $('notInput').value = e.not || ''; $('ekNotInput').value = e.ekNot || ''; notKalip.forEach(k => k.yenile());
   $('tcRapor').checked=false; cizAlan(); cizDilekce(); elleKapat();
   $('formTitle').textContent = eski ? 'Etüdü düzenle' : 'Yeni etüt';
   $('deleteBtn').hidden = false;
@@ -1166,6 +1168,7 @@ $('koyBtn').onclick = () => secimAc('koy');
 // Tarayıcının konuşma hizmeti iPhone'da ekranı kilitlediği için telefon klavyesinin mikrofonu kullanılır.
 for (const b of document.querySelectorAll('[data-mic]')) b.onclick = () => { const t = $(b.dataset.mic); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; t.nextElementSibling.textContent = 'Klavye açıldı. Mikrofon tuşuna dokunup konuş.'; };
 for (const [id, alan] of [['notInput', 'not'], ['ekNotInput', 'ekNot']]) $(id).oninput = ev => { e[alan] = ev.target.value; taslakYaz(); };
+const KONU = KALIPLAR.map(k => k.ad), notKalip = [KALIP.kur($('notKalip'), $('notInput'), 'not', KONU.filter(a => a !== 'Öneri')), KALIP.kur($('ekNotKalip'), $('ekNotInput'), 'ekNot', ['Öneri', ...KONU.filter(a => a !== 'Öneri')])];
 $('koySearch').oninput = koyListe;
 $('ileriBtn').onclick = () => {
   const n = SEKME.findIndex(s => s[0] === sekme);

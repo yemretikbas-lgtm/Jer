@@ -21,7 +21,7 @@ const JER = (() => {
     const o = {};
     for (const [a, [, l]] of Object.entries(SEC)) o[a] = l.includes(j?.[a]) ? j[a] : '';
     o.olay = OLAY.filter(x => Array.isArray(j?.olay) && j.olay.includes(x));
-    o.hasarNot = yazi(j?.hasarNot, 1000); o.ada = yazi(j?.ada, 20); o.parsel = yazi(j?.parsel, 20);
+    o.hasarNot = yazi(j?.hasarNot, 4000); o.ada = yazi(j?.ada, 20); o.parsel = yazi(j?.parsel, 20);
     return o;
   }
   const kisi = p => ({ ad: yazi(p?.ad, 200), tc: yazi(p?.tc, 11), baba: yazi(p?.baba, 100), dogum: yazi(p?.dogum, 4), mulk: MULK.some(x => x[0] === p?.mulk) ? p.mulk : '', amac: AMAC.some(x => x[0] === p?.amac) ? p.amac : '', can: yazi(p?.can, 3) });
@@ -53,7 +53,7 @@ const JER = (() => {
   const AMB = '7269 sayılı Kanunun 2. Maddesi gereği "Afete Maruz Bölge" kararı alınması ve afete maruz bölge içerisinde kalan alanda 7269 sayılı Kanunun 14. Maddesinin uygulanarak yeniden yapılaşmaya izin verilmemesi gerekmektedir.';
 
   // "3. Afet Durumu" altındaki bir bina. Seçilmeyen bilgi cümleye girmez, uydurulmaz.
-  function binaMetni(b, d) {
+  function binaMetni(b, d, bulgu = []) {
     const j = b.jer, ait = aitlik(b), say = `(1 bina-${binaKonut(b)} konut)`, p = [];
     const yer = j.yamac === 'Düz alanda' ? j.kazi.startsWith('Şev') ? '' : 'düz bir alanda' : j.yamac ? `${j.egim ? kucuk(j.egim) + ' ' : ''}bir yamacın ${kucuk(j.yamac)}` : j.egim ? `${kucuk(j.egim)} bir yamaçta` : '';
     const tip = { Betonarme: 'betonarme olarak', Yığma: 'yığma tipte', Ahşap: 'ahşap olarak' }[b.yapi] || (b.yapi ? kucuk(b.yapi) + ' olarak' : '');
@@ -68,6 +68,7 @@ const JER = (() => {
     if (j.hasar === 'Hasarlı') p.push('Yapıda hasar tespit edilmiştir.' + (j.hasarNot.trim() ? ' ' + nokta(j.hasarNot) : ''));
     else if (j.hasarNot.trim()) p.push(nokta(j.hasarNot));
     else if (j.hasar === 'Hasarsız') p.push('İnceleme tarihi itibarıyla yapıda olaya bağlı herhangi bir hasar gözlenmemiştir.');
+    p.push(...bulgu);
     const izle = 'Olayın meydana geldiği yamacın topografik, morfolojik ve jeolojik yapısı dikkate alındığında';
     p.push(...({
       'NAKİL': [`Mevcut durum ve yapılan incelemeler dikkate alındığında, ${ait} binanın ${say} can ve mal güvenliğinin sağlanması amacıyla ${olurYazi(d)} kapsamında boşaltılarak güvenli bir alana **nakledilmesi** gerektiği kanaatine varılmıştır.`, `Olayın etki alanına göre sınırları belirlenen alan için ${AMB}`],
@@ -127,6 +128,8 @@ const JER = (() => {
     for (const p of kisiler) tc.set(p.tc, (tc.get(p.tc) || new Set()).add(adYaz(p.ad)));
     for (const s of tc.values()) if (s.size > 1) x.push(`${ve([...s])} için aynı T.C. kimlik no girilmiş.`);
     for (const koy of d.koyler) { const y = d.yer[koy]; if (+y?.hane && +y.nufus && +y.hane >= +y.nufus) x.push(`${yerAd(koy)}: hane sayısı (${y.hane}) nüfustan (${y.nufus}) küçük olmalı.`); if (/\[(etüt tarihi|rapor tarihi|olur tarihi|olur sayısı|kaçıncı| )\]/.test(y?.onceki || '')) x.push(`${yerAd(koy)}: önceki çalışmalarda [ ] ile boş kalan yer var.`); }
+    const bosluk = d.etutler.reduce((t, k) => t + [k.not, k.ekNot, ...k.binalar.map(b => b.jer.hasarNot)].reduce((m, s) => m + KALIP.say(s), 0), 0);
+    if (bosluk) x.push(`Saha notlarında doldurulmamış ${bosluk} boşluk var.`);
     if (!d.afetTarihi) x.push('Afetin tarihi girilmemiş.');
     if (!d.raporTarihi) x.push('Rapor tarihi girilmemiş.');
     if (!d.aydes) x.push('AYDES olay no girilmemiş.');
@@ -211,10 +214,10 @@ const JER = (() => {
       sonKoy = k.koy;
       const r = await d.gorseller(k); eksik += r.eksik || 0;
       for (const [i, b] of k.binalar.entries()) {
-        binaMetni(b, d).forEach((s, n) => g.push(G((n ? '' : `**3.${++no}.** `) + s)));
-        if (!i) {
-          for (const s of [k.not, k.ekNot].flatMap(s => String(s || '').split(/\n+/))) if (s.trim()) g.push(G(s.trim()));
-        }
+        // Saha notu bulgudur, karardan önce gelir; ek notlar (öneriler) karardan sonra.
+        const satir = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+        binaMetni(b, d, i ? [] : satir(k.not)).forEach((s, n) => g.push(G((n ? '' : `**3.${++no}.** `) + s)));
+        if (!i) for (const s of satir(k.ekNot)) g.push(G(s));
         await fotolar(r.fotolar.filter(x => (x.bina ?? 0) === i));
         if (!i && r.uydu) g.push(orta(await resim(r.uydu, 5400000, 4050000)));
       }
