@@ -149,7 +149,7 @@ const hafiza = {
 };
 
 let toastT;
-function toast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 3200); }
+function toast(m) { const z=$('toast'), ust=[...document.querySelectorAll('dialog[open]')].at(-1)||document.body; if(z.parentElement!==ust)ust.append(z); $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 3200); }
 
 // --- Etüt ---
 let e = null, kayitli = false, urls = [];
@@ -159,7 +159,7 @@ const gun = (g = new Date()) => `${g.getFullYear()}-${String(g.getMonth() + 1).p
 const gunYaz = t => t.split('-').reverse().join('.');
 const yeniEtut = () => ({
   id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, olusturma: new Date().toISOString(),
-  afet: '', dilekceTarihi: '', dilekce: null, etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
+  dosyaId: '', afet: '', dilekceTarihi: '', dilekce: null, etutTarihi: gun(), ekip: hafiza.al('ekip', []).filter(a => EKIP_AD.includes(a)),
   konum: null, amb: null, ambKaynak: null, ilce: hafiza.al('ilce', ''), koy: '',
   binalar: [yeniBina()], not: '', ekNot: '', alanSiniri:[], cizgiler:[], haritaGorsel:null, fotolar: [], denetlendi: true
 });
@@ -172,9 +172,17 @@ function dilekceYukselt(d) {
 }
 const yeniSayfa = (gid, metin = null) => ({ gid, metin, guven: metin ? 100 : 0, kontrol: false });
 // 0.2.0 ve öncesinde tek kişi vardı ve bina yalnızca konut sayısı tutuyordu.
+function tekBinaNotu(k) {
+  if (k.binalar.length!==1) return;
+  const j=k.binalar[0].jer;
+  for (const [a,b] of [['not','sahaNotu'],['ekNot','ekNot']]) {
+    if (j[b]) { k[a]=[k[a],j[b]].filter(Boolean).join('\n'); j[b]=''; }
+  }
+}
 function yukselt(k) {
   if (!k) return k;
   // Hem eski kayıtlar hem taslaklar ve eski yedekler aynı dönüşümden geçer.
+  k.dosyaId=AFETLER.kimlik(k.dosyaId);
   k.not=RAPOR.notMetni(k);
   delete k.teknik;
   if (!Array.isArray(k.binalar)) return k;
@@ -200,6 +208,7 @@ function yukselt(k) {
   delete k.olay;
   // JER bilgileri eski kayıtta yoktur; boş eklenir.
   for (const b of k.binalar) { b.jer = JER.bina(b.jer); for (const x of b.katlar) x.kisiler = x.kisiler.map(JER.kisi); }
+  tekBinaNotu(k);
   k.cizgiler = SAHA.cizgiler(k.cizgiler);
   for (const f of k.fotolar || []) fotoBilgi(f, k.binalar.length);
   return k;
@@ -237,7 +246,7 @@ const eksikler = k => eksikListe(k).map(x => x[1]);
 
 let taslakT = 0, taslakIlk = 0, taslakKuyruk = Promise.resolve(), ilkHal = null;
 // Kullanıcının girdikleri; kendiliğinden gelen GPS konumu sayılmaz.
-const imza = k => JSON.stringify([k.afet, k.dilekceTarihi, !!k.dilekce, k.etutTarihi, k.ekip, k.konum?.elle ? 1 : 0, k.ilce, k.koy, k.binalar, k.cizgiler, k.not, k.ekNot, !!k.haritaGorsel, k.fotolar.length]);
+const imza = k => JSON.stringify([k.dosyaId, k.afet, k.dilekceTarihi, !!k.dilekce, k.etutTarihi, k.ekip, k.konum?.elle ? 1 : 0, k.ilce, k.koy, k.binalar, k.cizgiler, k.not, k.ekNot, !!k.haritaGorsel, k.fotolar.length]);
 const bosEtut = () => ilkHal !== null && imza(e) === ilkHal;
 function taslagiSakla() {
   if (!e) return taslakKuyruk;
@@ -320,9 +329,8 @@ const jerBina = j => {
     <div class="iki">${['egim', 'yamac', 'kazi', 'ulasim'].map(a => jerKutu(a, j)).join('')}</div>
     <div class="label">Olay (birden çok seçilebilir)</div><div class="chips">${JER.OLAY.map(o => chip('jolay', o, j.olay.includes(o))).join('')}</div>
     <div class="iki">${['etki', 'hasar'].map(a => jerKutu(a, j)).join('')}</div>
-    <label>Hasar veya ek gözlem<textarea rows="2" data-jer="hasarNot" placeholder="Rapora yazdığın gibi girer">${esc(j.hasarNot)}</textarea></label>
-    <div id="hasarKalip"></div>
-    <div class="iki"><label>Ada<input data-jer="ada" inputmode="numeric" autocomplete="off" value="${esc(j.ada)}"></label><label>Parsel<input data-jer="parsel" inputmode="numeric" autocomplete="off" value="${esc(j.parsel)}"></label></div></details>`;
+
+    <div class="iki"><label>Ada<input data-jer="ada" maxlength="20" inputmode="numeric" autocomplete="off" value="${esc(j.ada)}"></label><label>Parsel<input data-jer="parsel" maxlength="20" inputmode="numeric" autocomplete="off" value="${esc(j.parsel)}"></label></div></details>`;
 };
 $('binaDetay').addEventListener('input', ev => {
   const a = ev.target.dataset.jer, b = e?.binalar[seciliBina];
@@ -348,8 +356,8 @@ function cizBinalar() {
     <div class="row line"><span class="label">Kat sayısı (zemin dahil)</span><span class="stepper">${stepper('kat', b.katlar.length - bodrum, 1, 20, 'Kat sayısını')}</span></div>
     <div class="row line"><span class="label">Bodrum</span><button type="button" class="chip" data-bodrum aria-pressed="${bodrum}">${bodrum ? 'Bodrum var' : 'Bodrum yok'}</button></div>
     ${b.katlar.map((x, n) => `<div class="kat" data-kat="${n}"><div class="row"><b>${katAdi(x.no)}</b><span>Konut <span class="stepper">${stepper('konut', x.konut, 0, 20, katAdi(x.no) + ' konut sayısını')}</span></span></div>${x.kisiler.map((p, m) => `<button type="button" class="kisi" data-kisi="${m}">${esc(p.ad || 'İsim yok')}<span class="${tcGecerli(p.tc) ? '' : 'bad'}">${esc(p.tc ? p.tc : 'TC yok')}</span></button>`).join('')}<button type="button" class="btn secondary small" data-kisi="yeni">＋ Kişi ekle</button></div>`).join('')}
-    ${jerBina(b.jer)}`;
-  KALIP.kur($('hasarKalip'), $('binaDetay').querySelector('[data-jer=hasarNot]'), 'hasar', ['Yapı hasarı', ...KALIPLAR.map(k => k.ad).filter(k => k !== 'Yapı hasarı' && k !== 'Öneri')]);
+    ${jerBina(b.jer)}
+    <button type="button" class="btn secondary wide" data-bnot>${seciliBina+1}. bina · Not ve fotoğraflara git</button>`;
   cizUydu();
 }
 
@@ -430,6 +438,8 @@ function cizUyduDurum() {
     e.cizgiler.length ? 'Kırmızı çizgi: senin çizimin. Mavi: durduğun yer ve baktığın yön.' : !b.olayYon || b.olayYon === 'Olay yok' ? 'Mavi: sen ve baktığın yön.' :
     SAHA.bakis(b.bakisYon) === null ? 'Yön alınamadı. Hareket ve yön iznini verip afetin yerine yeniden dokun.' : 'Mavi: durduğun yer ve baktığın yön. Kırmızı: afetin tarafı (yaklaşık).';
   $('cizgiBtn').textContent = e.cizgiler.length ? 'Heyelan çizimini düzelt' : 'Heyelanı haritada çiz';
+  const nokta=SAHA.binalar(e)[seciliBina];
+  $('binaKaynak').textContent=`${seciliBina + 1}. bina · ${nokta.kaynak}${nokta.tur==='isaret' ? '' : '. Bina yerini haritada işaretleyebilirsin.'}`;
   $('binaNoktaBtn').textContent = `${seciliBina + 1}. binanın yerini haritada düzelt`;
 }
 function cizUyduSvg() {
@@ -473,6 +483,7 @@ function cizSekme() {
 }
 function sekmeAc(s) {
   if (s === 'bina' && !e.afet) { toast('Önce afet türünü seç, binalar sonra açılır.'); s = 'olay'; }
+  if (s === 'not' && sekme !== 'not') notlariAc(seciliBina);
   if (s !== 'bina') sahaDur();
   const once = sekme; sekme = s; cizSekme();
   if (s === 'yer' && once !== 'yer' && e.haritaGorsel?.mavi) cizAlan();
@@ -498,11 +509,11 @@ function kisiAc(kat, no) {
 const fotoGorsel = async f => { const b = await gorselOku(f.gid); return f.cizim?.length ? CIZIM.birlestir(b, f.cizim) : b; };
 function fotoDuzenle(i) {
   const k = e, f = k.fotolar[i];
-  const adlar = k.binalar.map(b => JER.sahipler(b).length ? `${JER.aitlik(b)} bina` : '').filter(Boolean);
+  const adlar = k.binalar.map(JER.etiket).filter(Boolean);
   gorselOku(f.gid).then(b => CIZIM.ac(b, f.cizim, (c, x) => {
     if (e !== k || !k.fotolar.includes(f)) return;
     Object.assign(f, { cizim: c, yazi: x.yazi, bina: x.bina }); cizFoto(); taslakYaz(true);
-  }, { tur: 'yazi', adlar: [...new Set([...adlar, 'Heyelan', 'Akma malzemesi', 'Gerilme çatlağı'])], foto: { bina: f.bina, yazi: f.yazi, binalar: k.binalar.map((b, n) => `${n + 1}. bina${JER.sahipler(b)[0] ? ', ' + JER.sahipler(b)[0] : ''}`) } })).catch(x => { console.error(x); toast('Fotoğraf açılamadı.'); });
+  }, { tur: 'yazi', adlar: [...new Set([...adlar, 'Heyelan', 'Akma malzemesi', 'Gerilme çatlağı'])], foto: { bina: f.bina, yazi: f.yazi, binalar: k.binalar.map((b, n) => `${n + 1}. bina${JER.adlar(b)[0] ? ', ' + JER.adlar(b)[0] : ''}`) } })).catch(x => { console.error(x); toast('Fotoğraf açılamadı.'); });
 }
 let fotoNo = 0;
 async function cizFoto() {
@@ -519,11 +530,11 @@ function formAc(k, eski) {
   e = yukselt(k); kayitli = eski; ilkHal = null; delete e._taslak; delete e._kayitli;
   $('gpsStatus').textContent = '';
   $('dilekceTarihi').value = e.dilekceTarihi; $('etutTarihi').value = e.etutTarihi; $('dilekceTarihi').max = $('etutTarihi').max = gun();
-  $('notInput').value = e.not || ''; $('ekNotInput').value = e.ekNot || ''; notKalip.forEach(k => k.yenile());
+  AFETLER.form(e); $('notOnizle').open=false;
   $('tcRapor').checked=false; cizAlan(); cizDilekce(); elleKapat();
   $('formTitle').textContent = eski ? 'Etüdü düzenle' : 'Yeni etüt';
   $('deleteBtn').hidden = false;
-  seciliBina = 0;
+  seciliBina = 0; notlariAc(0);
   cizOlay(); cizKonum(); cizYer(); cizBinalar(); cizFoto();
   $('homeView').hidden = true; $('formView').hidden = false;
   sekmeAc('olay');
@@ -538,16 +549,17 @@ async function anaEkran() {
 
 let listeNo = 0;
 async function liste() {
-  const no = ++listeNo, tum = await etutleriBirlesik();
+  const no = ++listeNo, hepsi = await etutleriBirlesik();
   if (no !== listeNo) return;
+  const tum=AFETLER.ana(hepsi);
   tum.sort((a,b)=>(b.guncelleme||b.olusturma).localeCompare(a.guncelleme||a.olusturma));
   const filtre=$('ilceFiltre'), once=filtre.value || hafiza.al('ilce-filtre','*');
   const iller=[...new Set([...ILCELER,...tum.map(k=>k.ilce).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'tr'));
   const adet=i=>tum.filter(k=>(k.ilce||'')===i).length;
   filtre.innerHTML='<option value="*">Tüm ilçeler ('+tum.length+')</option>'+iller.map(i=>'<option value="'+esc(i)+'">'+esc(i)+' ('+adet(i)+')</option>').join('')+'<option value="-">İlçesi girilmemiş ('+adet('')+')</option>';
-  filtre.value=[...filtre.options].some(o=>o.value===once)?once:'*';
+  filtre.value=AFETLER.aktif()?'*':[...filtre.options].some(o=>o.value===once)?once:'*';
   const q=buyuk($('searchInput').value.trim());
-  const gor=tum.filter(k=>(filtre.value==='*'||(filtre.value==='-'?!k.ilce:k.ilce===filtre.value))&&buyuk(`${kisiler(k).map(p=>p.ad+' '+p.tc).join(' ')} ${k.ilce} ${k.koy} ${k.afet} ${k.ekip.join(' ')} ${k.not} ${k.ekNot} ${k.parsel?.ada||''} ${k.parsel?.parsel||''}`).includes(q));
+  const gor=tum.filter(k=>(filtre.value==='*'||(filtre.value==='-'?!k.ilce:k.ilce===filtre.value))&&buyuk(`${kisiler(k).map(p=>p.ad+' '+p.tc).join(' ')} ${k.ilce} ${k.koy} ${k.afet} ${k.ekip.join(' ')} ${k.not} ${k.ekNot} ${k.binalar.map(b=>[b.jer.sahaNotu,b.jer.hasarNot,b.jer.ekNot,b.jer.ada+'/'+b.jer.parsel].join(' ')).join(' ')} ${k.parsel?.ada||''} ${k.parsel?.parsel||''}`).includes(q));
   $('countTitle').textContent=tum.length+' etüt';
   const draft=tum.filter(k=>k._taslak).length;
   $('countSub').textContent=tum.length? (tum.length-draft)+' kayıtlı · '+draft+' taslak':'Henüz kayıt yok.';
@@ -557,8 +569,8 @@ async function liste() {
   const kart=k=>{
     let im='<span class="noimg">Foto yok</span>';
     const kucuk=k.fotolar.find(f=>f.kucuk)?.kucuk;if(kucuk)im=`<img src="${esc(kucuk)}" alt="">`;else if(k.fotolar.length)im=`<span class="noimg">${k.fotolar.length} foto</span>`;
-    const x=eksikler(k), ap=k.parsel;
-    return `<button type="button" class="record card" data-id="${esc(k.id)}">${im}<span><b>${esc(kisiler(k)[0]?.ad||k.koy||'İsimsiz etüt')}</b><p>${esc([k.koy,k.ilce].filter(Boolean).join(', '))}</p><p>${esc([k.afet,k.etutTarihi&&'etüt '+gunYaz(k.etutTarihi)].filter(Boolean).join(', '))}</p><p>${k.binalar.length} bina, ${konutTop(k)} konut</p>${ap?`<p>Ada ${esc(ap.ada)} / Parsel ${esc(ap.parsel)}${ap.belirsiz?' (doğrula)':''}</p>`:''}${k._taslak?'<span class="tag miss">Taslak – devam et</span>':''}${k.amb?`<span class="tag ${k.amb.icinde?'in':'out'}">AMB ${k.amb.icinde?'içinde':'dışında'}</span>`:''}${x.length?`<span class="tag miss">Eksik: ${esc(x.join(', '))}</span>`:''}</span></button>`;
+    const x=eksikler(k), ap=k.binalar.length===1 && (k.binalar[0].jer.ada||k.binalar[0].jer.parsel) ? k.binalar[0].jer : k.parsel;
+    return `<button type="button" class="record card" data-id="${esc(k.id)}">${im}<span><b>${esc(kisiler(k)[0]?.ad||k.koy||'İsimsiz etüt')}</b><p>${esc([k.koy,k.ilce].filter(Boolean).join(', '))}</p><p>${esc([k.afet,k.etutTarihi&&'etüt '+gunYaz(k.etutTarihi)].filter(Boolean).join(', '))}</p><p>${k.binalar.length} bina, ${konutTop(k)} konut</p>${ap?`<p>Ada ${esc(ap.ada || '–')} / Parsel ${esc(ap.parsel || '–')}${ap.belirsiz?' (doğrula)':''}</p>`:''}${AFETLER.secim()==='*' ? `<span class="tag">${esc(AFETLER.bul(k.dosyaId) ? AFETLER.dosyaAdi(AFETLER.bul(k.dosyaId)) : k.dosyaId ? 'Dosyası bulunamadı' : 'Dosyasız')}</span>` : ''}${k._taslak?'<span class="tag miss">Taslak – devam et</span>':''}${k.amb?`<span class="tag ${k.amb.icinde?'in':'out'}">AMB ${k.amb.icinde?'içinde':'dışında'}</span>`:''}${x.length?`<span class="tag miss">Eksik: ${esc(x.join(', '))}</span>`:''}</span></button>`;
   };
   const gruplar=new Map();
   for(const k of gor){const grup=k.ilce||'İlçesi girilmemiş'; if(!gruplar.has(grup))gruplar.set(grup,[]);gruplar.get(grup).push(k);}
@@ -646,7 +658,8 @@ async function raporYap(k){
       dilekce.push({metin,kontrol:s.kontrol,blob});
     }
   }
-  return {blob:await RAPOR.word({...k,fotolar,haritaGorsel},{harita,roles,tc,sketch,uydu,dilekce}),eksikFoto,eksikDilekce,eksikGorsel:!uydu&&!k.haritaGorsel};
+  const afetDosya=AFETLER.bul(k.dosyaId);
+  return {blob:await RAPOR.word({...k,fotolar,haritaGorsel,...(afetDosya?{afetTarihi:afetDosya.afetTarihi,aydes:afetDosya.aydes}:{})},{harita,roles,tc,sketch,uydu,dilekce}),eksikFoto,eksikDilekce,eksikGorsel:!uydu&&!k.haritaGorsel};
 }
 let raporSuruyor=false;
 $('wordBtn').onclick=async ()=>{
@@ -782,7 +795,7 @@ async function dilekceResim() {
   dilekceUrl.forEach(u => u && URL.revokeObjectURL(u)); dilekceUrl = yeni.map(x => x[1]);
   for (const [gid, url] of yeni) { const img = sayfaKutu(gid)?.querySelector('img'); if (!img) continue; if (url) img.src = url; else img.alt = 'Sayfa görüntüsü okunamadı'; }
 }
-const yerYaz = y => { e.ilce = y.ilce; e.koy = y.koy; hafiza.yaz('ilce', y.ilce); cizYer(); };
+const yerYaz = y => { if (e.dosyaId && AFETLER.bul(e.dosyaId)?.ilce!==y.ilce) return toast('Dilekçenin ilçesi afet dosyasından farklı.'); e.ilce = y.ilce; e.koy = y.koy; hafiza.yaz('ilce', y.ilce); cizYer(); };
 // Eklenen sayfalar önce kaydedilir, sonra sırayla okunur; arada başka etüde geçilirse okuma bırakılır.
 const dilekceSirala = f => dilekceKuyruk = dilekceKuyruk.then(f).catch(x => { console.error(x); dilekceMesaj('Dilekçe işlenemedi. Yeniden dene.'); });
 function dilekceAl(input) {
@@ -852,7 +865,7 @@ async function dilekceOku(k, uyari = []) {
   d.tarihler = t; d.yerler = y.adaylar;
   // Elle girilmiş bilgi değiştirilmez; bulunan değer düğme olarak önerilir.
   if (t[0] && !k.dilekceTarihi) { k.dilekceTarihi = $('dilekceTarihi').value = t[0]; alinan.push(`tarih ${gunYaz(t[0])}`); }
-  if (y.kesin && !k.koy) { yerYaz(y.adaylar[0]); alinan.push(`${k.koy}, ${k.ilce}`); }
+  if (y.kesin && !k.koy && (!k.dosyaId || y.adaylar[0].ilce === k.ilce)) { yerYaz(y.adaylar[0]); alinan.push(`${k.koy}, ${k.ilce}`); }
   dilekceMesaj([...uyari, hata ? 'Bazı sayfalar okunamadı. "Metni oku" ile yeniden dene ya da metni elle yaz.' :
     alinan.length ? `Dilekçeden alındı: ${alinan.join(' · ')}. Kontrol et.` : t.length || y.adaylar.length ? 'Bulunanlar aşağıda, uygun olana dokun.' : 'Tarih ve mahalle okunamadı. El yazısı çoğu zaman okunamaz; elle seç.'].join(' '));
   dilekceBilgi(); taslakYaz(true);
@@ -877,6 +890,7 @@ $('dilekceKamera').onchange = $('dilekceDosya').onchange = ev => dilekceAl(ev.ta
 async function fotoEkle(input) {
   const k = e, dosyalar = [...input.files];
   input.value = '';
+  const hedefBina=seciliBina;
   for (const f of dosyalar) {
     try {
       const im = await createImageBitmap(f, { imageOrientation: 'from-image' });
@@ -884,7 +898,7 @@ async function fotoEkle(input) {
       c.width = Math.round(im.width * o); c.height = Math.round(im.height * o);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.close();
       const kucuk = await kucukResim(c), blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('JPEG')), 'image/jpeg', .8));
-      k.fotolar.push({ gid: await gorselYaz(k.id, blob), kucuk, zaman: new Date().toISOString(), cizim: [], yazi: '', bina: Math.min(seciliBina, k.binalar.length - 1) });
+      k.fotolar.push({ gid: await gorselYaz(k.id, blob), kucuk, zaman: new Date().toISOString(), cizim: [], yazi: '', bina: Math.min(hedefBina, k.binalar.length - 1) });
     } catch (x) { console.error(x); toast(x?.name === 'QuotaExceededError' ? 'Telefonda yer kalmadı, fotoğraf eklenemedi.' : 'Bir fotoğraf eklenemedi.'); }
   }
   if (e === k) { cizFoto(); taslakYaz(true); }
@@ -929,10 +943,14 @@ function yedekOzet() {
 }
 async function yedekSec() {
   const tum = await etutleriBirlesik();
-  if (!tum.length) return toast('Yedeklenecek kayıt yok.');
+  if (!tum.length) {
+    if(AFETLER.sirali().length)return yedekle(new Set());
+    return toast('Yedeklenecek kayıt yok.');
+  }
   tum.sort((a, b) => (b.guncelleme || b.olusturma).localeCompare(a.guncelleme || a.olusturma));
-  const ilceler = [...new Set(tum.map(k => k.ilce || ''))].sort((a, b) => a.localeCompare(b, 'tr'));
-  $('yedekListe').innerHTML = ilceler.map(i => `<label class="grup"><input type="checkbox" data-yedek-grup="${esc(i)}">${esc(i || 'İlçesi girilmemiş')}</label>` + tum.filter(k => (k.ilce || '') === i).map(k =>
+  const grup=k=>AFETLER.bul(k.dosyaId) ? AFETLER.dosyaAdi(AFETLER.bul(k.dosyaId)) : (k.ilce || 'İlçesi girilmemiş') + ' · Dosyasız';
+  const ilceler = [...new Set(tum.map(grup))].sort((a, b) => a.localeCompare(b, 'tr'));
+  $('yedekListe').innerHTML = ilceler.map(i => `<label class="grup"><input type="checkbox" data-yedek-grup="${esc(i)}">${esc(i || 'İlçesi girilmemiş')}</label>` + tum.filter(k => grup(k) === i).map(k =>
     `<label><input type="checkbox" checked data-yedek="${esc(k.id)}" data-ilce="${esc(i)}"><span>${esc(kisiler(k)[0]?.ad || k.koy || 'İsimsiz etüt')}<span>${esc([kisiler(k)[0]?.ad && k.koy, k.afet, k.etutTarihi && gunYaz(k.etutTarihi), k._taslak && 'taslak'].filter(Boolean).join(' · '))}</span></span></label>`).join('')).join('');
   yedekOzet(); $('yedekDialog').showModal();
 }
@@ -947,9 +965,27 @@ $('yedekAl').onclick = async () => {
   try { await yedekle(new Set(yedekKutulari().filter(x => x.checked).map(x => x.dataset.yedek))); $('yedekDialog').close(); $('dosyaBaslik').focus(); }
   catch (x) { console.error(x); toast('Yedek alınamadı.'); yedekOzet(); }
 };
+// Kısmi yedeğe yalnız seçilen kayıtların dosya ve rapor bilgileri eklenir.
+function yedekAyarlari(kayitlar,ayarlar,secili,tam) {
+  const dosyalar=new Set(), anahtarlar=new Set();
+  for(const k of kayitlar) {
+    if(k.dosyaId)dosyalar.add(k.dosyaId);
+    if(!jerGrup(k))continue;
+    anahtarlar.add(jerAyarId(k.dosyaId,jerGrup(k)));
+    anahtarlar.add(jerYerId(k.dosyaId,k.ilce,k.koy));
+  }
+  const afetDosyalari=ayarlar.map(AFETLER.coz).filter(d=>d && (tam || dosyalar.has(d.id)));
+  const jer=ayarlar.map(jerCoz).filter(x=>x && (tam || anahtarlar.has(x.id)));
+  if(!tam)for(const j of jer)for(const a of ['haric','dahil'])if(j[a])j[a]=j[a].filter(i=>secili.has(i));
+  return {afetDosyalari,jer};
+}
 async function yedekle(secili) {
   // Kaydedilmiş hali ve üzerindeki taslak birlikte yedeklenir.
-  const [tum, tas] = (await Promise.all([hepsi(), taslaklar()])).map(l => l.filter(k => secili.has(k.id)));
+  await jerKuyruk;
+  const [kayitlar,taslakListesi,ayarlar]=await Promise.all([hepsi(),taslaklar(),islem('ayarlar','readonly',s=>s.getAll())]);
+  const tam=[...kayitlar,...taslakListesi].every(k=>secili.has(k.id));
+  const [tum, tas] = [kayitlar,taslakListesi].map(l => l.filter(k => secili.has(k.id)));
+  const ayar=yedekAyarlari([...tum,...tas.map(t=>t.etut)],ayarlar,secili,tam);
   let eksik = 0;
   // Okunamayan tek görüntü bütün yedeği durdurmaz, sayısı bildirilir. Henüz taşınmamış kayıtta görüntü Blob olarak durur.
   const veri = async (gid, blob) => { try { return await b64(blob || await gorselOku(gid)); } catch (x) { console.warn(x); eksik++; return null; } };
@@ -969,15 +1005,16 @@ async function yedekle(secili) {
   const etutler=await Promise.all(tum.map(encode));
   const taslak=await Promise.all(tas.map(async t=>({id:t.id,kayitli:t.kayitli,etut:await encode(t.etut)})));
   const g = new Date(), iki = n => String(n).padStart(2, '0');
-  dosyaHazir(new Blob([JSON.stringify({ tur: 'jer-notlari', surum: 1, etutler, taslaklar: taslak, jer: await islem('ayarlar', 'readonly', s => s.getAll()) })], { type: 'application/json' }),
+  dosyaHazir(new Blob([JSON.stringify({ tur: 'jer-notlari', surum: 2, etutler, taslaklar: taslak, ...ayar })], { type: 'application/json' }),
     `Etut_JER_Yedek_${g.getFullYear()}-${iki(g.getMonth() + 1)}-${iki(g.getDate())}_${iki(g.getHours())}${iki(g.getMinutes())}.json`,
-    `${secili.size} etütlük yedek hazır`, (eksik ? `${eksik} görüntü okunamadı ve yedeğe girmedi. ` : '') + 'Güvenli bir yere kaydet.');
+    `${secili.size} etüt ve ${ayar.afetDosyalari.length} afet dosyası yedeklendi`, (eksik ? `${eksik} görüntü okunamadı ve yedeğe girmedi. ` : '') + 'Güvenli bir yere kaydet.');
 }
 function yedektenCoz(k) {
   if (!k || typeof k.id !== 'string' || !Array.isArray(k.binalar) || !k.binalar.length) throw new Error('bozuk kayıt');
   yukselt(k);
   const b = yeniEtut(), yazi = v => typeof v === 'string' ? v : '';
   const sayi = v => typeof v === 'number' && Number.isFinite(v);
+  b.dosyaId=AFETLER.kimlik(k.dosyaId);
   b.id = k.id; b.olusturma = yazi(k.olusturma) || b.olusturma;
   b.guncelleme = yazi(k.guncelleme) || b.olusturma;
   for (const a of ['ilce', 'koy', 'not', 'ekNot']) b[a] = yazi(k[a]);
@@ -1027,8 +1064,29 @@ async function yedektenAl(dosya) {
     // Etüt Notları uygulamasının yedeği de alınır; o uygulamadaki kayıtlara dokunulmaz.
     if (!['etut-notlari', 'jer-notlari'].includes(y.tur)) throw new Error('tür');
     if(!Array.isArray(y.etutler)) throw Error('Kayıt listesi yok');
+    await jerKuyruk;
+    const ayarlar=await islem('ayarlar','readonly',s=>s.getAll());
+    const mevcut=new Map(ayarlar.map(x=>[x.id,x])), ekler=[];
+    for(const a of y.afetDosyalari||[]){
+      const d=AFETLER.coz(a);
+      if(!d)throw Error('Afet dosyası geçersiz');
+      const once=mevcut.get(d.id);
+      if(once && once.ilce!==d.ilce)throw Error('Afet dosyasının ilçesi uyuşmuyor');
+      if(!once){ekler.push(d);mevcut.set(d.id,d);}
+    }
+    // Aynı rapor daha önce düzenlendiyse cihazdaki bilgi korunur.
+    for(const a of (Array.isArray(y.jer)?y.jer:[])){
+      const j=jerCoz(a);if(!j||mevcut.has(j.id))continue;
+      const bag=j.id.match(/^jer(?:-koy)?\/@([^/]+)\//);
+      if(bag && !AFETLER.coz(mevcut.get(bag[1])))continue;
+      ekler.push(j);mevcut.set(j.id,j);
+    }
     const gelen = y.etutler.map(yedektenCoz);
     const dt=(y.taslaklar||[]).map(t=>{const etut=yedektenCoz(t.etut);return {id:etut.id,kayitli:!!t.kayitli,etut};});
+    for(const k of [...gelen,...dt.map(t=>t.etut)]) {
+      if(k.dosyaId && AFETLER.coz(mevcut.get(k.dosyaId))?.ilce!==k.ilce)
+        return toast('Yedekte afet dosyası eksik veya ilçe uyuşmuyor. Kayıtlar değiştirilmedi.');
+    }
     const eski = new Map((await hepsi()).map(k => [k.id, k]));
     // Aynı kayıt iki yerde de varsa son düzenlenen kalır.
     const yaz = gelen.filter(k => !eski.has(k.id) || (eski.get(k.id).guncelleme || '') < k.guncelleme);
@@ -1040,16 +1098,21 @@ async function yedektenAl(dosya) {
       return (!onceki||(onceki.guncelleme||onceki.olusturma||'')<zaman) && (!sonKayit.has(t.id)||(sonKayit.get(t.id).guncelleme||sonKayit.get(t.id).olusturma||'')<=zaman);
     });
     for(const k of [...yaz,...yeniTas.map(t=>t.etut)])await gorselTasi(k);
-    await islem(['etutler','taslak'],'readwrite',t=>{yaz.forEach(k=>t.objectStore('etutler').put(k));yeniTas.forEach(x=>t.objectStore('taslak').put(x));});
+    await islem(['etutler','taslak','ayarlar'],'readwrite',t=>{
+      ekler.forEach(x=>t.objectStore('ayarlar').add(x));
+      yaz.forEach(k=>t.objectStore('etutler').put(k));
+      yeniTas.forEach(x=>t.objectStore('taslak').put(x));
+    });
     for(const id of new Set([...yaz,...yeniTas].map(x=>x.id)))await gorselTemizle(id);
-    await jerYedekAl(y.jer);
-    toast(`${yaz.length} kayıt ve ${yeniTas.length} taslak alındı.`);
-    await liste();
+    await AFETLER.yukle();
+    await AFETLER.sec('*');
+    toast(`${yaz.length} kayıt, ${yeniTas.length} taslak ve ${ekler.filter(x=>AFETLER.kimlik(x.id)).length} yeni afet dosyası alındı.`);
   } catch (x) { console.error(x); toast('Bu dosya okunamadı. Uygulamanın yedek dosyasını seç.'); }
 }
 
 async function kaydet() {
   const k = e;
+  if (!AFETLER.gecerli(k)) return toast('Afet dosyası ile ilçeyi kontrol et.');
   gpsDur(); clearTimeout(taslakT); taslakT = 0;
   await fotoKuyruk.catch(()=>{});
   k.guncelleme = new Date().toISOString();
@@ -1090,6 +1153,7 @@ document.addEventListener('click', ev => {
   if(d.id) yonIzniIste();
   if(d.id) return etutAc(d.id).catch(x=>{console.error(x);toast('Etüt açılamadı. Yeniden dene.');});
   if (!e) return;
+  if (d.ilce && e.dosyaId && AFETLER.bul(e.dosyaId)?.ilce!==d.ilce) return toast('İlçe seçili afet dosyasına bağlı.');
   if (d.ilce) { if (e.ilce !== d.ilce) { e.ilce = d.ilce; e.koy = ''; hafiza.yaz('ilce', d.ilce); } cizYer(); taslakYaz(); return secimAc('koy'); }
   if (d.koy) {
     e.koy = d.koy;
@@ -1105,6 +1169,7 @@ document.addEventListener('click', ev => {
     dilekceBilgi(); dilekceSayfalar(); taslakYaz(true);
   });
   if (d.fduzen) return fotoDuzenle(+d.fduzen);
+  if ('bnot' in d) return sekmeAc('not');
   if (d.jolay) { const j = e.binalar[seciliBina].jer; j.olay = j.olay.includes(d.jolay) ? j.olay.filter(a => a !== d.jolay) : [...j.olay, d.jolay]; cizBinalar(); taslakYaz(); return odak(b); }
   if (d.fsil) { e.fotolar.splice(+d.fsil, 1); cizFoto(); return taslakYaz(); }
   if (d.tab) return sekmeAc(d.tab);
@@ -1123,8 +1188,21 @@ document.addEventListener('click', ev => {
   if (d.kisi) return kisiAc(kat, d.kisi === 'yeni' ? kat.kisiler.length : +d.kisi);
   if (d.kutu !== undefined) { seciliBina = +d.kutu; cizBinalar(); return odak(b); }
   if (d.step === 'bina') {
-    if (d.d === '1') e.binalar.push(yeniBina());
-    else return sil(binaKisi(e.binalar.at(-1)).length, `${e.binalar.length}. bina`, () => { e.binalar.pop(); for (const f of e.fotolar) f.bina = Math.min(f.bina, e.binalar.length - 1); });
+    if (d.d === '1') {
+      if (e.binalar.length===1) {
+        const j=e.binalar[0].jer;
+        j.sahaNotu=e.not; j.ekNot=e.ekNot; e.not=e.ekNot='';
+      }
+      e.binalar.push(yeniBina());
+    }
+    else {
+      const son=e.binalar.length-1, foto=e.fotolar.filter(f=>f.bina===son).length;
+      if (!son) return;
+      if (foto) return toast('Önce son binanın fotoğraflarını başka binaya taşı veya kaldır.');
+      return onay(`${son+1}. bina, kişileri, kararı ve notları silinsin mi?`,'Sil',()=>{
+        e.binalar.pop(); tekBinaNotu(e); bitir();
+      });
+    }
   } else if (d.step === 'kat') {
     if (d.d === '1') bina.katlar.push(yeniKat(bina.katlar.at(-1).no + 1));
     else return sil(bina.katlar.at(-1).kisiler.length, katAdi(bina.katlar.at(-1).no), () => bina.katlar.pop());
@@ -1148,7 +1226,7 @@ function odak(b) {
 }
 $('newBtn').onclick = () => {
   yonIzniIste();
-  const k = yeniEtut(); formAc(k, false); ilkHal = imza(k);
+  const k = yeniEtut(); AFETLER.bagla(k,AFETLER.aktif()); formAc(k, false); ilkHal = imza(k);
 };
 $('backBtn').onclick = async () => {
   gpsDur();
@@ -1167,8 +1245,42 @@ $('ilceBtn').onclick = () => secimAc('ilce');
 $('koyBtn').onclick = () => secimAc('koy');
 // Tarayıcının konuşma hizmeti iPhone'da ekranı kilitlediği için telefon klavyesinin mikrofonu kullanılır.
 for (const b of document.querySelectorAll('[data-mic]')) b.onclick = () => { const t = $(b.dataset.mic); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; t.nextElementSibling.textContent = 'Klavye açıldı. Mikrofon tuşuna dokunup konuş.'; };
-for (const [id, alan] of [['notInput', 'not'], ['ekNotInput', 'ekNot']]) $(id).oninput = ev => { e[alan] = ev.target.value; taslakYaz(); };
-const KONU = KALIPLAR.map(k => k.ad), notKalip = [KALIP.kur($('notKalip'), $('notInput'), 'not', KONU.filter(a => a !== 'Öneri')), KALIP.kur($('ekNotKalip'), $('ekNotInput'), 'ekNot', ['Öneri', ...KONU.filter(a => a !== 'Öneri')])];
+// Notlar her iki rapor için bir kez girilir. Eski ortak notlar kendi alanında kalır.
+const notAlanlari={not:$('notInput'),ek:$('ekNotInput'),hasar:$('hasarInput')};
+const notKalip=KALIP.kur($('notKalip'),notAlanlari);
+function notOnizle(){
+  if(!e || !$('notOnizle').open)return;
+  const i=Number($('notHedef').value), n=RAPOR.notlar(e);
+  const l=i<0?[n.not,n.ek].filter(Boolean):JER.binaParagraflari(e.binalar[i],i,AFETLER.bul(e.dosyaId)||{},n);
+  $('notOnBilgi').textContent=i<0?'Ortak notlar inceleme alanı için bir kez yazılır.':
+    `${i+1}. bina · Saha notları ve seçtiğin bilgilerden oluşur. Olur bilgileri JER hazırlanırken tamamlanır.`;
+  $('notOnMetin').innerHTML=l.map(s=>`<p>${esc(s.replace(/\*\*/g,''))}</p>`).join('') || '<p>Ortak not girilmemiş.</p>';
+}
+$('notOnizle').ontoggle=notOnizle;
+function notlariAc(i) {
+  const l=e.binalar, s=$('notHedef');
+  if (i >= l.length || (l.length===1 && i<0)) i=0;
+  if (i>=0) seciliBina=i;
+  const ortak=i<0, tek=l.length===1;
+  s.replaceChildren(...l.map((b,n)=>new Option([`${n+1}. bina`,JER.adlar(b)[0],b.yapi].filter(Boolean).join(' · '),String(n))));
+  if (!tek) s.add(new Option('Tüm binalar için ortak not','-1'));
+  s.value=String(i); s.disabled=tek;
+  const j=l[i]?.jer;
+  $('notHasarKutu').hidden=ortak;
+  $('fotoHedef').textContent=`Yeni fotoğraflar ${seciliBina+1}. binaya eklenir. “Çiz, yaz” ile binayı değiştirebilirsin.`;
+  notAlanlari.hasar.value=j?.hasarNot || '';
+  notAlanlari.not.value=ortak || tek ? e.not : j.sahaNotu;
+  notAlanlari.ek.value=ortak || tek ? e.ekNot : j.ekNot;
+  notKalip.yenile(ortak); notOnizle();
+}
+$('notHedef').onchange=ev=>{ notlariAc(+ev.target.value); cizBinalar(); };
+for (const [a,t] of Object.entries(notAlanlari)) t.oninput=()=>{
+  const i=Number($('notHedef').value), j=e.binalar[i]?.jer;
+  if (a==='hasar') { if(j) j.hasarNot=t.value; }
+  else if (i<0 || e.binalar.length===1) e[a==='not'?'not':'ekNot']=t.value;
+  else j[a==='not'?'sahaNotu':'ekNot']=t.value;
+  notOnizle(); taslakYaz();
+};
 $('koySearch').oninput = koyListe;
 $('ileriBtn').onclick = () => {
   const n = SEKME.findIndex(s => s[0] === sekme);
@@ -1290,6 +1402,7 @@ void ekranIste();
   navigator.storage?.persist?.();
   $('newBtn').disabled = true;
   await eskileriTasi().catch(x => console.error(x));
+  AFETLER.baslat(); await AFETLER.yukle();
   $('newBtn').disabled = false;
   await liste();
   // Yeni sürüm inince ana ekrandayken kendini yeniler; form açıkken beklemede kalır.

@@ -219,3 +219,54 @@ button,input,select{max-width:100%}
 .kalip-bosluk{position:sticky;bottom:0;margin-top:10px;padding:10px 12px max(10px,env(safe-area-inset-bottom));background:#fff7e6;border:1px solid #ead3a5;border-radius:12px;font-size:15px}
 .kalip-bosluk .row{margin:0;font-weight:600}.kalip-bosluk p{margin:4px 0 8px}.kalip-bosluk b{background:#ead3a5;border-radius:5px;padding:0 5px}
 .kalip-yaz{display:flex;gap:8px}.kalip-yaz .btn{flex:none}
+
+/* Afet dosyaları, ortak notlar ve karar kontrolü */
+.aktif-kutu{padding:12px 16px 14px;margin-bottom:12px}
+.aktif-kutu label,.dosya-bas{font-size:16px;margin:0}
+.aktif-kutu .row{gap:6px;flex-wrap:wrap}
+.aktif-kutu .hint{margin:8px 0 0}
+#aktifIslem{margin-top:10px}
+#aktifAfet,#jerDosya,#etutDosya,#notHedef{background:var(--soft);border-color:#99b7a9;color:var(--brand);font-weight:600;text-overflow:ellipsis}
+#binaSayilari{font-weight:600;color:var(--brand)}
+#baglaBilgi{padding:10px 14px 0}
+.afet-form{display:flex;flex-direction:column;flex:1;min-height:0}
+.hafif{font-weight:400;color:var(--muted)}
+.map-foot,.map-head{flex-shrink:0}
+.iki{grid-template-columns:repeat(2,minmax(0,1fr))}
+input:not([type=file]),textarea,select{font-size:16px}
+input[type=date]{max-width:100%;padding-inline:7px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input[readonly]{background:#f1f5f2;color:#36584a;border-color:var(--line)}
+.jer-govde,.yedek-liste{min-height:0;overflow-wrap:anywhere}
+.yedek-liste input[type=checkbox],.onay-kutu input[type=checkbox]{width:23px;height:23px;min-height:0;flex:none;padding:0;accent-color:var(--brand);margin:0}
+.yedek-liste .grup{background:#f7faf8;position:sticky;top:0}
+.jer-etut{max-height:min(38dvh,340px);border-block:1px solid var(--line)}
+.jer-etut label:last-child{border-bottom:0}
+#jerDosyaBilgi,.karar-uyari{background:#f4f6f5;color:#375749;padding:10px 12px;border-radius:10px}
+.sayilar{display:grid;gap:3px;margin-top:12px;background:var(--soft);color:var(--brand);padding:12px;border-radius:10px;font-size:14px}
+.sayilar strong{font-size:16px}
+.jer-okunan .ozet{white-space:pre-wrap}
+.jer-okunan details{margin-block:8px}
+.jer-okunan summary{color:var(--brand);padding-block:9px;cursor:pointer}
+.jer-okunan h4{margin-block:8px}
+.karar-aday{background:#f7faf8;border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
+.karar-aday .row{gap:6px;flex-wrap:wrap;margin-top:8px}
+.karar-aday .row select{flex:1 1 130px}
+.kaynak{border-left:3px solid #94b9a8;padding-left:10px}
+.onay-kutu{display:flex;align-items:center;gap:12px;padding:6px 0 10px}
+.not-scope select{margin-top:8px}
+.not-scope .kalip summary{justify-content:center;background:var(--brand);color:white;border-radius:10px;font-weight:650;margin-bottom:0}
+.not-scope .kalip .chips{margin-top:10px}
+.not-scope .kalip-liste{max-height:min(42dvh,390px);overflow-y:auto}
+.not-scope .kalip-bosluk{bottom:8px;z-index:1}
+.not-scope .kalip details .chip{overflow-wrap:anywhere}
+.sheet .toast{bottom:max(76px,env(safe-area-inset-bottom))}
+@media(max-width:400px){.jer-okunan .iki{grid-template-columns:1fr}.hero{padding:14px}.hero .big{padding-inline:12px}.jer-govde{padding-inline:12px}.btn.small{padding:7px 9px}.jer-okunan,.jer-koy{padding:10px}}
+@media(max-width:350px){.afet-form .iki,.jer-govde .iki{grid-template-columns:1fr}.not-scope .kalip details .chips{grid-template-columns:1fr 1fr}}
+
+#notOnizle{margin-top:14px;border-top:1px solid var(--line)}
+#notOnizle summary{padding:14px 0 4px;cursor:pointer;font-weight:650;color:var(--brand)}
+#notOnMetin{overflow-wrap:anywhere;white-space:pre-wrap;background:#f5f8f6;padding:6px 14px;border-radius:10px}
+#notOnMetin p{margin:10px 0}
+
+.onceki-ornek{margin:8px 0 12px;white-space:pre-wrap;font-size:14px}

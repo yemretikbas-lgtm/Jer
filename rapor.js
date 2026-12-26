@@ -81,6 +81,19 @@ const RAPOR = (() => {
     if(a===b) return a;
     return a+'\n\n'+b;
   }
+  // Tek kayıt, iki çıktı. Bina notları birbirinden bağımsız tutulur.
+  function notlar(k){
+    const tek=k.binalar.length===1, genel=new Set();
+    const not=tek?'':KALIP.tek(notMetni(k),genel), ek=tek?'':KALIP.tek(k.ekNot,genel);
+    const binalar=k.binalar.map(b=>{
+      const j=b.jer||{}, g=new Set(genel);
+      const hasar=KALIP.tek(j.hasarNot,g);
+      const saha=KALIP.tek([tek && notMetni(k),j.sahaNotu].filter(Boolean).join('\n'),g);
+      const oneri=KALIP.tek([tek && k.ekNot,j.ekNot].filter(Boolean).join('\n'),g);
+      return {hasar,saha,oneri};
+    });
+    return {not,ek,binalar};
+  }
   async function word(k,opt={}){
     const files={},imgrels=[],doc=[],bina=k.binalar||[],roles=opt.roles||{};
     let imgId=0;
@@ -91,21 +104,41 @@ const RAPOR = (() => {
       const [w,h]=await dimensions(blob);const scale=Math.min(5400000/w,enY/h),cx=Math.max(1,Math.round(w*scale)),cy=Math.max(1,Math.round(h*scale));
       doc.push('<w:p><w:pPr><w:keepNext/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="Görsel '+id+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="'+xe(caption)+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg'+id+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>',p(caption,'Caption'));
     }
-    const rows=[['Bina','Yapı türü','Kat','Konut','Oturan kişi / kişiler']],kisiler=bina.flatMap(b=>(b.katlar||[]).flatMap(x=>x.kisiler||[])),konut=bina.reduce((n,b)=>n+(b.katlar||[]).reduce((a,x)=>a+(+x.konut||0),0),0);
+    const rows=[['Bina','Yapı türü','Kat','Konut','İlgili kişiler']],kisiler=bina.flatMap(b=>(b.katlar||[]).flatMap(x=>x.kisiler||[])),konut=bina.reduce((n,b)=>n+(b.katlar||[]).reduce((a,x)=>a+(+x.konut||0),0),0);
     doc.push(p('AFET ETÜDÜ SAHA İNCELEME RAPORU','Title'),p('RAPOR TASLAĞI — Kontrol ve imza öncesi','Subtitle'),p('1. İnceleme bilgileri','Heading1'));
     const loc=k.konum?`${k.konum.enlem.toFixed(6)}, ${k.konum.boylam.toFixed(6)} (WGS84; ${k.konum.elle?(k.konum.kaynak==='elle'?'elle girildi':'haritadan seçildi'):'GPS ±'+Math.round(k.konum.dogruluk||0)+' m'})`:'Alınmamış';
-    doc.push(table([['Bilgi','Kayıt'],['İl / ilçe','Rize / '+val(k.ilce)],['Köy / mahalle',val(k.koy)],['Afet türü',val(k.afet)],['Dilekçe tarihi',trdate(k.dilekceTarihi)],...(k.afetTarihi?[['Afet tarihi',trdate(k.afetTarihi)]]:[]),['Etüt tarihi',trdate(k.etutTarihi)],['Koordinat',loc],...(k.parsel?[['Ada / parsel',`${k.parsel.ada} / ${k.parsel.parsel}${k.parsel.belirsiz?' (doğrulama gerekli)':''}\nKaynak: ${val(k.parsel.kaynak)}`]]:[]),['AMB kaydı',k.amb? (k.amb.icinde?'İçinde':'Dışında')+(k.amb.no?.length?' — '+k.amb.no.join(', '):'')+'\nKatman: '+val(k.ambKaynak?.surum):'Sorgulanmamış']],[2300,7338]));
+    doc.push(table([['Bilgi','Kayıt'],['İl / ilçe','Rize / '+val(k.ilce)],['Köy / mahalle',val(k.koy)],['Afet türü',val(k.afet)],['Dilekçe tarihi',trdate(k.dilekceTarihi)],...(k.afetTarihi?[['Afet tarihi',trdate(k.afetTarihi)]]:[]),...(k.aydes?[['AYDES olay no',k.aydes]]:[]),['Etüt tarihi',trdate(k.etutTarihi)],['Koordinat',loc],...(k.parsel?[['Ada / parsel',`${k.parsel.ada} / ${k.parsel.parsel}${k.parsel.belirsiz?' (doğrulama gerekli)':''}\nKaynak: ${val(k.parsel.kaynak)}`]]:[]),['AMB kaydı',k.amb? (k.amb.icinde?'İçinde':'Dışında')+(k.amb.no?.length?' — '+k.amb.no.join(', '):'')+'\nKatman: '+val(k.ambKaynak?.surum):'Sorgulanmamış']],[2300,7338]));
     doc.push(p('2. Saha tespiti','Heading1'),p(`${trdate(k.etutTarihi)} tarihinde ${val(k.ilce)} ilçesine bağlı ${val(k.koy)} mevkiinde ${val(k.afet).toLocaleLowerCase('tr-TR')} başlığı altında saha kaydı oluşturulmuştur. Kayıtta ${bina.length} bina, ${konut} konut ve ${kisiler.length} kişi bilgisi bulunmaktadır.`));
-    const yonler=bina.map((b,i)=>{const y=b.olayYon ?? (k.olay?.yok?'Olay yok':k.olay?.binalar?.includes(i)?k.olay.yon:'');return [i+1+'. bina',y||'Belirtilmemiş',SAHA.bakis(b.bakisYon)===null?'Belirtilmemiş':Math.round(b.bakisYon)%360+'° ('+(b.bakisKaynak||'Kayıtlı')+')',SAHA.valid(b.haritaKonum)?b.haritaKonum.enlem.toFixed(6)+', '+b.haritaKonum.boylam.toFixed(6)+' (haritadan)':SAHA.valid(b.cekim)?b.cekim.enlem.toFixed(6)+', '+b.cekim.boylam.toFixed(6)+' (bina önünde GPS)':'Belirtilmemiş'];});
+    const konumlar=SAHA.binalar(k);
+    const yonler=bina.map((b,i)=>{
+      const y=b.olayYon ?? (k.olay?.yok?'Olay yok':k.olay?.binalar?.includes(i)?k.olay.yon:'');
+      const {q,kaynak}=konumlar[i], nokta=q?`${q.enlem.toFixed(6)}, ${q.boylam.toFixed(6)}\n${kaynak}`:'Belirtilmemiş';
+      return [i+1+'. bina',y||'Belirtilmemiş',SAHA.bakis(b.bakisYon)===null?'Belirtilmemiş':Math.round(b.bakisYon)%360+'° ('+(b.bakisKaynak||'Kayıtlı')+')',nokta];
+    });
     doc.push(p('Binalara göre afet konumu:'),table([['Bina','Afet yeri','Ekibin baktığı yön','Bina noktası (WGS84)'],...yonler],[1200,2300,2300,3838]));
-    doc.push(p('3. Bina, kat ve oturanlar','Heading1'));
-    bina.forEach((b,i)=>(b.katlar||[]).forEach(x=>rows.push([String(i+1),val(b.yapi),katAdi(x.no),String(x.konut??''),(x.kisiler||[]).map(t=>val(t.ad)+(opt.tc&&t.tc?' (T.C.: '+t.tc+')':'')).join('\n')||'Kişi kaydı yok'])));
-    doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'),p(notMetni(k)||'Saha notu ve değerlendirme girilmemiş.'),...(k.ekNot?.trim()?[p('Ek notlar','Heading2'),p(k.ekNot.trim())]:[]),p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
+    doc.push(p('3. Bina, kat ve ilgili kişiler','Heading1'));
+    bina.forEach((b,i)=>(b.katlar||[]).forEach(x=>rows.push([String(i+1),val(b.yapi),katAdi(x.no),String(x.konut??''),(x.kisiler||[]).map(t=>val(t.ad)+(t.mulk ? ' ('+({M:'Mal sahibi',H:'Hissedar',K:'Kiracı'}[t.mulk] || 'Belirtilmemiş')+')':'')+(opt.tc&&t.tc?' (T.C.: '+t.tc+')':'')).join('\n')||'Kişi kaydı yok'])));
+    doc.push(table(rows,[900,1700,1550,1100,4388]),p('4. Saha notları ve teknik değerlendirme','Heading1'));
+    const ortak=notlar(k);
+    if(ortak.not) doc.push(p('Ortak saha gözlemleri','Heading2'),p(ortak.not));
+    ortak.binalar.forEach(({hasar,saha,oneri},i)=>{
+      const j=bina[i].jer||{};
+      if(![hasar,saha,oneri,j.ada,j.parsel,j.hasar].some(Boolean))return;
+      if(bina.length>1)doc.push(p((i+1)+'. bina','Heading2'));
+      if(j.ada||j.parsel)doc.push(p(`Ada / parsel: ${j.ada||'–'} / ${j.parsel||'–'}`));
+      if(j.hasar)doc.push(p('Yapı hasarı: '+j.hasar));
+      if(hasar)doc.push(p(hasar));
+      if(saha)doc.push(p(saha));
+      if(oneri)doc.push(p('Öneriler ve ek notlar','Heading2'),p(oneri));
+    });
+    if(ortak.ek) doc.push(p('Ortak öneriler ve ek notlar','Heading2'),p(ortak.ek));
+    if(!ortak.not&&!ortak.ek&&!ortak.binalar.some(v=>v.hasar||v.saha||v.oneri))doc.push(p('Saha notu ve değerlendirme girilmemiş.'));
+    doc.push(p('Not: Bu metin girilen saha kayıtlarından oluşturulan düzenlenebilir taslaktır. Kaydedilmemiş ölçüm, hasar derecesi, stabilite sonucu veya idari karar varsayılmamıştır.'));
     if(k.alanSiniri?.length||k.haritaGorsel||opt.uydu){
       doc.push(p('5. Konum ve afet alanı','Heading1'));
       if(polygonGecerli(k.alanSiniri))doc.push(p('Ekip tarafından işaretlenen yaklaşık sınır: '+k.alanSiniri.length+' köşe, yaklaşık '+Math.round(alan(k.alanSiniri))+' m². Ölçülmüş kesin afet sınırı yerine geçmez.'));
       if(opt.sketch)await image(opt.sketch,'Kaydedilen konum ve önceki kayıtta çizilen yaklaşık sınır krokisi.');
-      if(opt.uydu)await image(opt.uydu.blob,'Olay yeri uydu görüntüsü. Kaynak: '+val(opt.uydu.kaynak)+'; erişim: '+trdate(opt.uydu.zaman.slice(0,10))+'. Mavi: ekibin durduğu yer ve baktığı yön. Yeşil: bina. Kırmızı: bildirilen afet tarafı (yaklaşık, ölçülmüş sınır değildir).');
+      if(opt.uydu)await image(opt.uydu.blob,'Olay yeri uydu görüntüsü. Kaynak: '+val(opt.uydu.kaynak)+'; erişim: '+trdate(opt.uydu.zaman.slice(0,10))+'. Mavi: ekibin durduğu yer ve baktığı yön. Yeşil: işaretlenen bina. Turuncu: yaklaşık konum. Kırmızı: bildirilen afet tarafı (yaklaşık, ölçülmüş sınır değildir).');
       if(k.haritaGorsel?.blob)await image(opt.harita||k.haritaGorsel.blob,'Olay yeri görüntüsü. Kaynak: '+val(k.haritaGorsel.kaynak)+'; tarih: '+val(k.haritaGorsel.tarih)+'.'+(opt.harita?' Kırmızı çizim ekibin yaklaşık işaretlemesidir, ölçülmüş sınır değildir.':''));
     }
     if(k.fotolar?.length){doc.push(p('6. Saha fotoğrafları','Heading1'));for(let i=0;i<k.fotolar.length;i++){let f=k.fotolar[i];await image(f.blob,`Fotoğraf ${i+1} — ${f.yazi?f.yazi+' — ':''}${trdate(f.zaman)}`);}}
@@ -127,5 +160,5 @@ const RAPOR = (() => {
     files['[Content_Types].xml']='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
     return zip(files);
   }
-  return {word,kml,alan,polygonGecerli,kroki,notMetni,arac:{zip,xe,boyut:dimensions}};
+  return {word,kml,alan,polygonGecerli,kroki,notMetni,notlar,arac:{zip,xe,boyut:dimensions}};
 })();

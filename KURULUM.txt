@@ -1,29 +1,47 @@
-ETÜT VE JER v0.10.0 - KURULUM
+ETÜT VE JER v0.12.1
+Rize saha etütleri ve Jeolojik Etüt Raporu
 
-Bu uygulama "Etüt Notları"ndan ayrıdır. Eski depoya yüklemeyin; eski uygulama ve kayıtları olduğu gibi kalır.
+GÜNCELLEME
 
-1. https://github.com/new adresinde "jer" adıyla Public bir depo açın.
-2. ZIP'i açın, içindeki BÜTÜN dosyaları deponun ana dizinine yükleyin (ZIP'in kendisini değil) ve "Commit changes" deyin.
-3. Settings > Pages > Branch: main, klasör: /(root) > Save.
-4. Bir iki dakika sonra https://<kullanıcı-adı>.github.io/jer/ adresini telefonda açın, Ana Ekran'a ekleyin.
-5. İlk açılışta internet varken bir iki dakika bekleyin; okuma dosyaları iner, sonra çevrimdışı çalışır.
-6. Eski etütleri taşımak için: Etüt Notları'nda "Yedekle", yeni uygulamada "Yedekten al". Bu bir kopyadır, eskisi silinmez.
+1. Mevcut Etüt ve JER uygulamasında “Yedekle” ile bütün etütleri seçin. JSON dosyasını cihazda güvenli bir yere kaydedin.
+2. ZIP’i açın. İçindeki dosyaların tamamını, mevcut Etüt ve JER deposunda index.html dosyasının bulunduğu dizine yükleyin. Yeni afet.js, word-oku.js ve jszip.min.js dosyalarını da ekleyin. Değişiklikleri kaydedin.
+3. Yayın güncellendiğinde uygulamayı aynı cihazdan ve aynı adresten internet bağlıyken açın. Üstte 0.12.1 sürümünü kontrol edin. Gerekirse uygulamayı kapatıp açın. Tarayıcı verilerini silmeyin.
+4. Eski etütler ve taslaklar “Dosyasız etütler” içinde görünür. Kayıtlar yerindeyse yedeği yeniden yüklemeniz gerekmez.
 
-GÜNCELLEME (0.9.0 kuruluysa): bu ZIP'teki dosyaları aynı depoya yeniden yükleyin. Kayıtlar silinmez.
+İLK KURULUM
 
-JER HAZIRLAMA
-- Binalar sekmesi: her binanın kararını, "JER bilgileri" altında arazi, olay, etki, hasar ve ada/parselini seçin.
-- Hazır kalıplar: saha notu, ek notlar ve hasar alanının altındadır. Cümleye dokununca eklenir, boşluklar dokunarak veya yazarak doldurulur. Kalıplar kaliplar.js dosyasındadır; bu dosya herkese açıktır, isim yazmayın.
-- Kişi penceresinde "JER için" bölümü EK-1 çizelgesini doldurur.
-- "Heyelanı haritada çiz": tek parmak çizer, iki parmak kaydırır ve yakınlaştırır.
-- Fotoğrafın üzerindeki "Çiz, yaz": yazı, kırmızı kalem, alan ve ok. Yazı parmakla taşınır.
-- Çıktı > JER: aynı ilçenin mahalleleri tek raporda toplanır, her köy ayrıdır.
-- "Son JER'i yükle": önceki çalışmalar okunur, yüklenen JER sona cümle olarak eklenir. Tarihleri ve sayıları PDF ile karşılaştırın; otomatik okumada hata olabilir.
-- Girilmeyen bilgi raporda [ ] içinde kalır. Rapor taslaktır, imzadan önce kontrol edilmelidir.
-- EK-2 haritasını uygulama çizmez; yaklaşık bina noktalarını tablo ve KML olarak verir.
+Etüt ve JER için ayrı bir GitHub Pages deposu kullanın. Eski Etüt Notları veya saha tespit uygulamasının üzerine kurmayın. ZIP içeriğini deponun ana dizinine yükleyin. GitHub’da Settings > Pages bölümünde main dalını ve /(root) dizinini seçin. Kurumunuzun yayın ve erişim ilkelerini gözetin.
+Yayın adresini Safari’de açın ve Paylaş > Ana Ekrana Ekle seçeneğini kullanın. İlk açılışta çevrimdışı okuma dosyaları inene kadar internet bağlantısını açık tutun. Yeni uydu görüntüleri ve harita altlıkları için bağlantı gerekebilir.
 
-VERİ VE GİZLİLİK
-- Nüfus TÜİK 2025 verisidir (nufus.js). Hane sayısı köy bazında yayımlanmadığı için elle girilir.
-- Kayıtlar yalnız telefondadır; Yedekle JER bilgilerini de içerir. Yedekte ve EK-1'de T.C. kimlik no bulunur; yedek, JER veya dilekçe dosyalarını GitHub'a yüklemeyin.
-- ekip.js içindeki isimler herkese açık depoda görünür.
-- Uydu görüntüsü Esri World Imagery'dir; raporda kullanım için kurum lisansını doğrulayın.
+AFET DOSYALARI
+
+• “Dosya aç” ile ilçe, afet tarihi ve bir veya birkaç afet türü seçin. AYDES olay numarası, Olur tarihi ve sayısını daha sonra tamamlayabilirsiniz. Olur tarihinin afet, etüt veya rapor tarihinden sonra olması uyarı oluşturmaz. Aynı ilçedeki ayrı olaylar için ayrı dosya açın.
+• Bir dosya seçiliyken açılan etüt o dosyaya bağlanır. “Tüm etütler” veya “Dosyasız etütler” seçiliyken yeni etütler dosyasız kaydedilir.
+• “Etüt bağla” ile yalnız aynı olaya ait eski etütleri seçin. Tek etüdün dosyasını Olay sekmesinden değiştirebilirsiniz. İlçe uyuşmazlığında önce yer bilgisini kontrol edin.
+• Aynı dosyadaki ilçe mahalleleri birlikte, köyler ayrı raporlanır. JER ekranında seçimle birlikte etüt, bina ve konut sayıları güncellenir. Afet tarihi, AYDES ve Olur bilgileri tüm dosya için ortaktır.
+• Dosyasız bir etütten JER açtığınızda ilk seçim yalnız o etüttür. Diğerlerini aynı olaya ait olduklarını kontrol ederek ekleyin. Dosyasız eski kayıtların önceki çalışmalarını yeni dosyaya kopyalamak için ilgili yerin altındaki metni inceleyin.
+
+BİNA VE SAHA NOTLARI
+
+• Binalar sekmesinde her binanın katlarını, ilgili kişilerini, mülkiyet durumunu, olayını ve kararını kaydedin. Ada ve parseli elle girin. Mülkiyet alanı boşsa malik varsayılmaz.
+• “Not ve foto” sekmesinde binayı seçin. “Hazır kalıplar” menüsündeki Yapı hasarı grubu hasar açıklamasına, Öneri grubu önerilere, diğerleri saha notuna yazılır. Köşeli parantezli boşlukları doldurun.
+• Aynı not iki Word çıktısında da kullanılır. “JER metnini önizle” ile bina metnini görebilirsiniz. Aynı binanın yinelenen cümleleri çıktı sırasında ayıklanır. Farklı ifadelerle yazılmış benzer gözlemleri önizlemeden kontrol edin.
+• İkinci binayı eklediğinizde ilk binanın mevcut notları onda kalır. Tüm binalara ilişkin gözlemleri “Tüm binalar için ortak not” seçeneğiyle bir kez yazın. Fotoğrafın ait olduğu binayı “Çiz, yaz” ile değiştirebilirsiniz.
+• Haritada yeşil işaret elle belirlenen bina yerini, turuncu işaret yaklaşık noktayı gösterir. Ekip konumu ve bakış yönü kullanıldığında 12 m ilerideki nokta tahminidir. Konum kaynağını kontrol edin. Gerekirse binayı haritada düzeltin.
+
+SON JER’İ YÜKLEME
+
+• JER ekranında “Son JER’i yükle (PDF veya Word)” ile önceki raporu seçin. En fazla 80 MB büyüklüğünde PDF, DOCX ve Word 97–2003 DOC desteklenir. Şifreli dosya için şifresiz bir kopya kullanın.
+• Metin içeren Word belgesinde doğrudan ana metin okunur. Yalnız taranmış resimler içeren Word dosyasını PDF olarak yükleyin. Bazı eski DOC belgeleri için Word’de DOCX olarak kaydedin.
+• Taranmış PDF’de metin tanıma cihazda yapılır. “Bu kadarı yeter” taramayı erken bitirir. Son kararları da almak için Sonuç ve Öneriler bölümünün okunmasını bekleyin. PDF’de en fazla 80 sayfa işlenir.
+• Önceki Çalışmalar bölümünü, yer eşleşmelerini, kapak tarihlerini, varsa tarih aralığını ve Olur bilgilerini kaynakla karşılaştırın. Tanınmayan sayılar boş kalır. Birden fazla yer içeren raporun nakil ve KEP toplamları otomatik paylaştırılmaz.
+• Önerilen önlem ve jeolojik-jeoteknik etüt cümlelerinden yalnız ilgili olanı seçip doğru bölüme ekleyin. Şartlı ifadeleri, iptal ve değişiklikleri kontrol edin. Kaynakta bulunmayan ayrıntıları doldurmanız gerekmez.
+• Aktarılmayacak bölüm için “Aktarma” seçin. Eklenen özeti ve önceki metni kontrol edip onaylayın. Mevcut metni değiştirirken uygulama ayrıca onay ister.
+• Çıktıdaki EK-2 sonuç ifadesi korunmuştur. Harita mühendisi haritayı ayrıca tamamlar. Bina noktaları tablosu ve KML yardımcı veridir. İmzadan önce ekleri ve köşeli parantezli eksikleri kontrol edin.
+
+YEDEK VE GİZLİLİK
+
+• Tam yedek, etüt ve taslaklarla birlikte boş afet dosyalarını ve rapor ayarlarını da kapsar. Kısmi yedeğe seçilen etütler ve ilgili rapor bilgileri girer. Eski Etüt Notları ve Etüt ve JER JSON yedekleri okunabilir.
+• Geri yüklemede aynı kimlikli etüdün daha yeni kaydı alınır. Cihazdaki mevcut rapor ayarları ve afet dosyası bilgileri korunur.
+• Kayıtlar cihazda tutulur. Yedek, dilekçe, fotoğraf, KML ve Word çıktılarında kişisel veriler olabilir. Bunları uygulama deposuna yüklemeyin. Herkese açık bir depoda ekip.js içindeki adlar da görünür.
+• Nüfus bilgisi paket içindeki TÜİK 2025 verisinden gelir. Hane sayısını elle girin. Uydu görüntüsü için Esri World Imagery kullanılır. Kurumun kullanım koşullarını kontrol edin.

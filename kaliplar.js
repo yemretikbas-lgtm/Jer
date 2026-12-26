@@ -98,17 +98,33 @@ window.KALIP = (() => {
   const BOSLUK = /\[([^\]\n]{1,120})\]/, hepsi = new RegExp(BOSLUK, 'g');
   const say = s => (String(s || '').match(hepsi) || []).length;
   const kac = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const hal = {}; // Bina değişince alan yeniden çizilir; açık sekme burada kalır.
-
-  // kutu: boş div, t: yazının ekleneceği textarea, sekmeler: gösterilecek kalıp başlıkları
-  function kur(kutu, t, ad, sekmeler) {
-    const h = hal[ad] ??= { acik: false, sekme: sekmeler[0] }, gecmis = [];
-    kutu.className = 'kalip';
-    kutu.innerHTML = `<details ${h.acik ? 'open' : ''}><summary>Hazır kalıplar</summary><div class="chips" role="group" aria-label="Kalıp konusu">${sekmeler.map(s => `<button type="button" class="chip" data-konu="${kac(s)}">${kac(s)}</button>`).join('')}</div><div class="kalip-liste"></div></details><div class="kalip-bosluk" hidden></div>`;
-    const liste = kutu.querySelector('.kalip-liste'), serit = kutu.querySelector('.kalip-bosluk');
-    const cizListe = () => {
-      for (const b of kutu.querySelectorAll('[data-konu]')) b.setAttribute('aria-pressed', b.dataset.konu === h.sekme);
-      liste.innerHTML = KALIPLAR.find(k => k.ad === h.sekme).l.map((s, i) => `<button type="button" data-kalip="${i}">${kac(s).replace(hepsi, (_, x) => `<i>${x.replace(/\//g, ' / ')}</i>`)}</button>`).join('');
+  const norm = s => String(s).toLocaleLowerCase('tr-TR').replace(/\s+/g,' ').trim().replace(/[.!?…]+$/,'');
+  // Aynı notun farklı alanlara kopyalanan cümlelerini yalnız çıktı sırasında ayıkla.
+  // Rakamlar, özel adlar ve serbest metin korunur. Her binada yeni küme kullanılır.
+  function ayir(s) {
+    return String(s||'').split(/\n+/).map(p=>p.trim()).filter(Boolean)
+      .map(p=>p.split(/(?<=[.!?…])(?<!\d\.)\s+(?=[A-ZÇĞİÖŞÜ])/u));
+  }
+  function tek(s,gorulen=new Set()) {
+    return ayir(s).map(p=>p.filter(c=>{
+      const a=norm(c); if (!a || gorulen.has(a)) return false; gorulen.add(a); return true;
+    }).join(' ')).filter(Boolean).join('\n');
+  }
+  // Tüm notlar tek kalıp listesinden yazılır. Hedef, konuya ve seçili binaya bağlıdır.
+  function kur(kutu, alanlar) {
+    const h={sekme:KALIPLAR[0].ad}, gecmis=[];
+    const alan=()=> h.sekme==='Yapı hasarı' ? alanlar.hasar : h.sekme==='Öneri' ? alanlar.ek : alanlar.not;
+    let t=alanlar.not, ortak=false;
+    kutu.className='kalip';
+    kutu.innerHTML=`<details><summary>Hazır kalıplar</summary><div class="chips" role="group" aria-label="Kalıp konusu">${KALIPLAR.map(({ad})=>`<button type="button" class="chip" data-konu="${kac(ad)}">${kac(ad)}</button>`).join('')}</div><p class="hint"></p><div class="kalip-liste"></div></details><div class="kalip-bosluk" hidden></div>`;
+    const liste=kutu.querySelector('.kalip-liste'), serit=kutu.querySelector('.kalip-bosluk');
+    const cizListe=()=>{
+      for (const b of kutu.querySelectorAll('[data-konu]')) {
+        b.hidden=ortak && b.dataset.konu==='Yapı hasarı';
+        b.setAttribute('aria-pressed', b.dataset.konu===h.sekme);
+      }
+      kutu.querySelector('.hint').textContent = 'Ekleneceği alan · ' + (alan()===alanlar.hasar?'Yapı hasarı':alan()===alanlar.ek?'Öneriler ve ek notlar':'Saha notları');
+      liste.innerHTML=KALIPLAR.find(k=>k.ad===h.sekme).l.map((s,i)=>`<button type="button" data-kalip="${i}">${kac(s).replace(hepsi,(_,x)=>`<i>${x.replace(/\//g,' / ')}</i>`)}</button>`).join('');
     };
     const cizSerit = () => {
       const m = t.value.match(BOSLUK), n = say(t.value);
@@ -121,25 +137,44 @@ window.KALIP = (() => {
         (sec.length > 1 ? `<div class="chips">${sec.map(s => `<button type="button" class="chip" data-ksec="${kac(s)}">${kac(s)}</button>`).join('')}</div>`
           : `<div class="kalip-yaz"><input aria-label="${kac(m[1].trim() || 'Boşluk')}" placeholder="${kac(m[1].trim() || 'Yaz')}" autocomplete="off" ${/^kaç$/.test(m[1]) ? 'inputmode="decimal"' : ''}><button type="button" class="btn primary" data-kyaz>Yaz</button></div>`);
     };
-    const yaz = s => { gecmis.push(t.value); koy(s); };
+    const yaz = s => {
+      if (t.maxLength>0 && s.length>t.maxLength) return toast('Yazı alanının uzunluk sınırına ulaştın.');
+      gecmis.push({t,once:t.value}); koy(s);
+    };
     // Elle yazmış gibi haber verilir; kaydetme işini alanın kendi dinleyicisi yapar.
     let biz = false;
     const koy = s => { t.value = s; biz = true; t.dispatchEvent(new Event('input', { bubbles: true })); biz = false; t.scrollTop = t.scrollHeight; cizSerit(); };
     const doldur = s => { if (s.trim()) yaz(t.value.replace(BOSLUK, () => s.trim())); };
-    t.addEventListener('input', () => { if (!biz) { gecmis.length = 0; cizSerit(); } });
-    kutu.querySelector('details').ontoggle = ev => { h.acik = ev.target.open; };
+    for (const a of Object.values(alanlar)) a.addEventListener('input', () => {
+      if (!biz) { t=a; gecmis.length=0; cizSerit(); }
+    });
+
     kutu.onclick = ev => {
       const b = ev.target.closest('button'); if (!b) return;
       ev.stopPropagation();
       if (b.dataset.konu) { h.sekme = b.dataset.konu; cizListe(); }
-      else if (b.dataset.kalip) yaz(t.value + (t.value && !/\s$/.test(t.value) ? ' ' : '') + KALIPLAR.find(k => k.ad === h.sekme).l[b.dataset.kalip]);
+      else if (b.dataset.kalip) {
+        const metin=KALIPLAR.find(k=>k.ad===h.sekme).l[b.dataset.kalip];
+        t=alan();
+        if (Object.values(alanlar).some(a=>a.value.split(/\n+/).some(c=>norm(c)===norm(metin)) || ayir(a.value).flat().some(c=>norm(c)===norm(metin)))) {
+          cizSerit(); return toast('Bu cümle seçili notlarda zaten var.');
+        }
+        yaz(t.value+(t.value && !/\s$/.test(t.value)?'\n':'')+metin);
+        if (say(t.value)) { kutu.querySelector('details').open=false; serit.scrollIntoView({block:'nearest'}); }
+      }
       else if (b.dataset.ksec) doldur(b.dataset.ksec);
       else if ('kyaz' in b.dataset) doldur(serit.querySelector('input').value);
-      else if ('kgeri' in b.dataset) koy(gecmis.pop());
+      else if ('kgeri' in b.dataset && gecmis.length) { const once=gecmis.pop(); t=once.t; koy(once.once); }
     };
     kutu.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('.kalip-yaz input')) { ev.preventDefault(); doldur(ev.target.value); } };
     cizListe(); cizSerit();
-    return { yenile() { gecmis.length = 0; cizSerit(); } };
+    return { yenile(genel) {
+      kutu.querySelector('details').open=false;
+      ortak=genel; gecmis.length=0;
+      if (ortak && h.sekme==='Yapı hasarı') h.sekme=KALIPLAR[0].ad;
+      t=Object.values(alanlar).find(a=>say(a.value)) || alan();
+      cizListe(); cizSerit();
+    } };
   }
-  return { kur, say };
+  return { kur, say, tek };
 })();

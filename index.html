@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt ve JER</strong><small>Rize AFAD saha kaydı, sürüm 0.10.0</small></div>
+  <div><strong>Etüt ve JER</strong><small>Rize AFAD saha kaydı, sürüm 0.12.1</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -23,8 +23,20 @@
 
 <main>
   <section id="homeView">
+    <div class="card aktif-kutu">
+      <div class="row">
+        <label for="aktifAfet">Afet dosyaları</label>
+        <button class="btn ghost small" type="button" id="afetYeni">＋ Dosya aç</button>
+      </div>
+      <select id="aktifAfet" aria-describedby="aktifAciklama"><option value="*">Tüm etütler</option></select>
+      <p id="aktifAciklama" class="hint"></p>
+      <div id="aktifIslem" class="row" hidden>
+        <button id="afetDuzenle" type="button" class="btn ghost small">Dosyayı düzenle</button>
+        <button id="afetBagla" type="button" class="btn secondary small">Etüt bağla</button>
+      </div>
+    </div>
     <div class="hero card">
-      <div><h1 id="countTitle">0 etüt</h1><p id="countSub">Henüz kayıt yok.</p></div>
+      <div><h1 id="countTitle">0 etüt</h1><p id="countSub">Henüz kayıt yok.</p><p id="binaSayilari"></p></div>
       <button class="btn primary big" id="newBtn" type="button">＋ Yeni etüt</button>
     </div>
     <button class="btn secondary wide" id="jerAcBtn" type="button">Jeolojik Etüt Raporu (JER) hazırla</button>
@@ -37,7 +49,7 @@
     <label for="ilceFiltre">İlçeye göre etütler</label>
     <select id="ilceFiltre" aria-label="İlçeye göre filtrele"></select>
     <div id="ilceOzet" class="ilce-ozet"></div>
-    <input id="searchInput" class="search" type="search" placeholder="İsim, TC veya köy ara" aria-label="Kayıtlarda ara">
+    <input id="searchInput" class="search" type="search" placeholder="İsim, yer, not veya ada/parsel ara" aria-label="Kayıtlarda ara">
     <div id="recordList" class="record-list"></div>
     <p id="emptyState" class="empty">Sahaya vardığında “Yeni etüt”e bas. Konum ve AMB sonucu kendiliğinden gelir.</p>
   </section>
@@ -58,6 +70,8 @@
 
     <div id="bolum-olay" role="tabpanel" aria-labelledby="tab-olay">
     <div class="card form-card">
+      <label for="etutDosya" class="dosya-bas">Afet dosyası</label>
+      <select id="etutDosya"></select><p id="etutDosyaBilgi" class="hint"></p>
       <h3>Afet türü</h3>
       <div id="afetChips" class="chips top" role="group" aria-label="Afet türü"></div>
     </div>
@@ -127,24 +141,36 @@
       <h3>Uydu görüntüsü</h3>
       <div id="uyduKutu" class="uydu-kutu" hidden><img id="uyduImg" alt="Etüt yerinin uydu görüntüsü"><div id="uyduSvg" aria-hidden="true"></div></div>
       <p id="uyduDurum" class="hint" role="status"></p>
+      <p id="binaKaynak" class="hint" role="status"></p>
       <button type="button" class="btn primary wide" id="cizgiBtn"></button>
       <button type="button" class="btn secondary wide" id="binaNoktaBtn"></button>
     </div>
     </div>
 
     <div id="bolum-not" role="tabpanel" aria-labelledby="tab-not">
+    <div class="card form-card not-scope">
+      <label for="notHedef" class="dosya-bas">Notun ait olduğu yer</label>
+      <select id="notHedef"></select>
+      <p class="hint">Bir kez yazman yeterli. Bu notlar etüt raporunda ve JER’de birlikte kullanılır.</p>
+      <div id="notKalip"></div>
+    </div>
+    <div class="card form-card" id="notHasarKutu">
+      <h3><label for="hasarInput">Yapı hasarı açıklaması</label></h3>
+      <textarea id="hasarInput" maxlength="4000" rows="2" placeholder="Bu binaya ilişkin hasar bulguları"></textarea>
+    </div>
     <div class="card form-card">
       <div class="row"><h3><label for="notInput">Saha notları ve değerlendirme</label></h3><button type="button" class="btn secondary small mic" data-mic="notInput"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
-      <textarea id="notInput" rows="8" placeholder="Saha gözlemleri ve değerlendirme: yaz, konuş ya da kalıp seç"></textarea>
+      <textarea id="notInput" rows="5" placeholder="Saha gözlemleri ve değerlendirme: yaz, konuş ya da kalıp seç"></textarea>
       <p class="hint" role="status">Konuşarak yazmak için klavyedeki mikrofon tuşuna dokun.</p>
-      <div id="notKalip"></div>
     </div>
 
     <div class="card form-card">
-      <div class="row"><h3><label for="ekNotInput">Ek notlar</label></h3><button type="button" class="btn secondary small mic" data-mic="ekNotInput"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
+      <div class="row"><h3><label for="ekNotInput">Öneriler ve ek notlar</label></h3><button type="button" class="btn secondary small mic" data-mic="ekNotInput"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Konuşarak yaz</button></div>
       <textarea id="ekNotInput" rows="5" placeholder="Öneriler ve diğer bilgiler: yaz, konuş ya da kalıp seç"></textarea>
       <p class="hint" role="status">Konuşarak yazmak için klavyedeki mikrofon tuşuna dokun.</p>
-      <div id="ekNotKalip"></div>
+      <details id="notOnizle"><summary>JER metnini önizle</summary>
+        <p class="hint" id="notOnBilgi"></p><div id="notOnMetin"></div>
+      </details>
     </div>
 
     <div class="card form-card">
@@ -153,6 +179,7 @@
         <label class="btn secondary filebtn">Fotoğraf çek<input id="cameraInput" type="file" accept="image/*" capture="environment"></label>
         <label class="btn secondary filebtn">Galeriden ekle<input id="galleryInput" type="file" accept="image/*" multiple></label>
       </div>
+      <p id="fotoHedef" class="hint"></p>
       <div id="photoGrid" class="photo-grid"></div>
     </div>
     </div>
@@ -167,7 +194,7 @@
         <p id="dilekceRaporNot" class="hint" role="status"></p>
       </div>
       <button type="button" class="btn primary wide" id="wordBtn">Word raporu oluştur (.docx)</button>
-      <p class="hint">Fotoğraflar, bina/kat/oturan tablosu ve seçilen ekibin imza alanları; düzenlenebilir teknik taslak.</p>
+      <p class="hint">Bina, kat ve kişi tablosunu, fotoğrafları ve ekibin imza alanlarını içerir.</p>
       </div>
       <div id="ciktiJerKutu" hidden>
         <p class="hint" id="ciktiJerNot"></p>
@@ -205,12 +232,37 @@
   </form>
 </dialog>
 
+<dialog id="afetDialog" class="sheet" aria-labelledby="afetBaslik">
+  <div class="map-head"><strong id="afetBaslik">Yeni afet dosyası</strong><button type="button" class="btn onbrand" data-close>Vazgeç</button></div>
+  <form id="afetForm" class="afet-form">
+    <div class="jer-govde">
+      <label for="afetIlce">İlçe</label><select id="afetIlce" required></select>
+      <div class="iki"><label>Afet tarihi<input id="afetGun" type="date" required></label><label>AYDES olay no<input id="afetAydes" inputmode="numeric" maxlength="60" autocomplete="off"></label></div>
+      <div class="label">Afet türü <span class="hafif">Birden fazla seçilebilir</span></div><div id="afetSecim" class="chips"></div>
+      <div class="iki"><label>Olur tarihi<input id="afetOlur" type="date"></label><label>Olur sayısı<input id="afetSayi" inputmode="numeric" maxlength="60" autocomplete="off"></label></div>
+      <label>Dosya adı (isteğe bağlı)<input id="afetAd" maxlength="80" placeholder="Örn. Eylül yağışları" autocomplete="off"></label>
+      <p class="hint">AYDES ve Olur bilgilerini daha sonra tamamlayabilirsin. Değişiklikler bu dosyanın tüm JER’lerine yansır.</p>
+      <p class="hint bad" id="afetHata" role="alert"></p>
+    </div>
+    <div class="map-foot"><button class="btn primary" type="submit" id="afetKaydet">Kaydet ve etkinleştir</button></div>
+  </form>
+</dialog>
+<dialog id="baglaDialog" class="sheet" aria-labelledby="baglaBaslik">
+  <div class="map-head"><strong id="baglaBaslik">Dosyasız etütleri bağla</strong><button type="button" class="btn onbrand" data-close>Vazgeç</button></div>
+  <p class="bagla-acik" id="baglaBilgi"></p>
+  <div id="baglaList" class="yedek-liste"></div>
+  <div class="yedek-alt"><button class="btn primary wide" id="baglaYap" type="button" disabled>Etüt seç</button></div>
+</dialog>
+
 <dialog id="jerDialog" class="sheet tam" aria-labelledby="jerBaslik">
   <div class="map-head"><strong id="jerBaslik" tabindex="-1" autofocus>Jeolojik Etüt Raporu</strong><button type="button" class="btn onbrand" data-close>Kapat</button></div>
   <div class="jer-govde">
+    <label for="jerDosya">Afet dosyası</label><select id="jerDosya"></select>
     <label for="jerYer">Rapor yeri</label><select id="jerYer"></select>
-    <p class="hint">Aynı ilçenin mahalleleri tek raporda toplanır, her köyün raporu ayrıdır.</p>
-    <div class="label">Rapora girecek etütler</div><div id="jerEtutler" class="yedek-liste jer-etut"></div>
+    <p class="hint">Seçilen dosyada ilçe mahalleleri birlikte, her köy ayrı raporlanır.</p>
+    <p class="hint" id="jerDosyaBilgi"></p>
+    <div class="row"><div class="label">Rapora girecek etütler</div><button type="button" id="jerHepsi" class="btn ghost small">Tümünü seç</button></div><div id="jerEtutler" class="yedek-liste jer-etut"></div>
+    <div id="jerSayilar" class="sayilar" role="status"></div>
     <div class="label">Afet türü</div><div id="jerAfet" class="chips"></div>
     <div class="iki">
       <label>Afetin tarihi<input type="date" data-jr="afetTarihi"></label>
@@ -219,9 +271,10 @@
       <label>Olur sayısı<input inputmode="numeric" autocomplete="off" data-jr="olurSayi"></label>
     </div>
     <label>AYDES olay no<input autocomplete="off" data-jr="aydes"></label>
+    <button type="button" id="jerDosyaDuzenle" class="btn secondary wide" hidden>Ortak afet bilgilerini düzenle</button>
     <h3>Önceki çalışmalar</h3>
-    <p class="hint">Son JER'in PDF'ini yükle. Önceki çalışmalar bölümü okunur, yüklediğin JER de sona cümle olarak eklenir. Dosya telefondan çıkmaz.</p>
-    <label class="btn secondary filebtn">Son JER'i yükle (PDF)<input id="jerPdf" type="file" accept="application/pdf,.pdf"></label>
+    <p class="hint">PDF, DOCX veya Word 97–2003 (DOC) seç. Metin ve özet cihazında hazırlanır. Kaynak belgeyle karşılaştırıp aktar.</p>
+    <label class="btn secondary filebtn">Son JER’i yükle (PDF veya Word)<input id="jerBelge" type="file" accept=".pdf,.docx,.doc,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
     <div id="jerOkuma" hidden><p id="jerOkumaDurum" class="hint" role="status"></p><button type="button" class="btn secondary small" id="jerYeter" hidden>Bu kadarı yeter</button></div>
     <div id="jerSonuc"></div>
     <div id="jerKoyler"></div>
@@ -239,6 +292,7 @@
 <dialog id="yedekDialog" class="sheet" aria-labelledby="yedekBaslik">
   <h2 id="yedekBaslik" tabindex="-1" autofocus>Yedeklenecek etütleri seç</h2>
   <div class="sheet-head"><button type="button" class="btn secondary small" id="yedekHepsi"></button><button type="button" class="btn ghost" data-close>Kapat</button></div>
+  <p class="hint" style="margin:8px 14px">Başlangıçta tüm dosyalar seçilidir. Tümünü yedeklersen etüdü olmayan dosyalar da saklanır.</p>
   <div id="yedekListe" class="yedek-liste"></div>
   <div class="yedek-alt"><button type="button" class="btn primary wide" id="yedekAl"></button></div>
 </dialog>
@@ -303,9 +357,12 @@
 <script src="./rapor.js"></script>
 <script src="./jer.js"></script>
 <script src="./amb.js"></script>
+<script src="./jszip.min.js"></script>
+<script src="./word-oku.js"></script>
 <script src="./dilekce.js"></script>
 <script src="./cizim.js"></script>
 <script src="./kaliplar.js"></script>
+<script src="./afet.js"></script>
 <script src="./uygulama.js"></script>
 <script src="./jer-ekran.js"></script>
 </body>

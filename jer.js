@@ -13,7 +13,7 @@ const JER = (() => {
     hasar: ['Yapı hasarı', ['Hasarsız', 'Hasarlı']]
   };
   const OLAY = ['Heyelan', 'Yüzeysel toprak akması', 'Kaya düşmesi', 'Su baskını', 'Gerilme çatlağı', 'İstinat duvarı yıkılmış', 'Ulaşım yolu kapanmış'];
-  const MULK = [['M', 'Mal sahibi'], ['H', 'Hisseli'], ['K', 'Kiracı']];
+  const MULK = [['M', 'Mal sahibi'], ['H', 'Hissedar'], ['K', 'Kiracı']];
   const AMAC = [['K', 'Konut'], ['A', 'Ahır'], ['D', 'Depo'], ['M', 'Metruk'], ['R', 'Resmi'], ['S', 'Samanlık'], ['T', 'Ticarethane']];
   const yazi = (v, n = 4000) => typeof v === 'string' ? v.slice(0, n) : '';
   // Kayıttan veya yedekten gelen bilgi yalnız bilinen seçeneklerle kabul edilir.
@@ -21,6 +21,7 @@ const JER = (() => {
     const o = {};
     for (const [a, [, l]] of Object.entries(SEC)) o[a] = l.includes(j?.[a]) ? j[a] : '';
     o.olay = OLAY.filter(x => Array.isArray(j?.olay) && j.olay.includes(x));
+    o.sahaNotu = typeof j?.sahaNotu === 'string' ? j.sahaNotu : ''; o.ekNot = typeof j?.ekNot === 'string' ? j.ekNot : '';
     o.hasarNot = yazi(j?.hasarNot, 4000); o.ada = yazi(j?.ada, 20); o.parsel = yazi(j?.parsel, 20);
     return o;
   }
@@ -43,8 +44,33 @@ const JER = (() => {
   const yerler = koyler => { const m = koyler.every(mahalleMi); return ve(koyler.map(yerAd)) + (m ? koyler.length > 1 ? ' Mahallelerinde' : ' Mahallesinde' : koyler.length > 1 ? ' köylerinde' : ' köyünde'); };
   const binaKisi = b => b.katlar.flatMap(x => x.kisiler).filter(p => p.ad);
   const binaKonut = b => b.katlar.reduce((n, x) => n + x.konut, 0);
-  const sahipler = b => binaKisi(b).map(p => adYaz(p.ad));
-  const aitlik = b => { const l = [...new Set(sahipler(b))]; return l.length ? yonelme(ve(l)) + ' ait' : '[isim girilmemiş] ait'; };
+  const adListesi = l => [...new Set(l.map(p => adYaz(p.ad)))];
+  const adlar = b => adListesi(binaKisi(b));
+  const sahipler = b => adListesi(binaKisi(b).filter(p => ['M', 'H'].includes(p.mulk)));
+  const unvan = p => MULK.find(([kod]) => kod === p.mulk)?.[1] || '';
+  const kisiEtiket = p => adYaz(p.ad) + (unvan(p) ? ` (${kucuk(unvan(p))})` : '');
+  // Malik, hissedar ve kiracı aynı binada yer alabilir. Bilinmeyen mülkiyeti varsayma.
+  function aitlik(b) {
+    const kisiler = binaKisi(b);
+    for (const [kod, rol] of [['M',''], ['H','hissedar'], ['K','kiracı']]) {
+      const l = adListesi(kisiler.filter(p => p.mulk === kod));
+      if (l.length) return kod === 'M' ? yonelme(ve(l)) + ' ait' :
+        `${ve(l)} adlı ${l.length > 1 ? 'kişilerin' : 'kişinin'} ${rol} olduğu`;
+    }
+    return 'incelemeye konu olan';
+  }
+  const etiket = b => {
+    const l = binaKisi(b);
+    return adlar(b).length && !l.some(p => p.mulk !== 'M') ? `${aitlik(b)} bina` : ve([...new Set(l.map(kisiEtiket))]);
+  };
+  function kisiBilgi(b) {
+    const l = binaKisi(b);
+    const ilk = ['M','H','K'].find(k => l.some(p => p.mulk === k));
+    const ad = kod => ve(adListesi(l.filter(p => (p.mulk || '') === kod)));
+    return [ilk !== 'H' && ad('H') && `Hissedar olarak ${ad('H')} kaydedilmiştir.`,
+      ilk !== 'K' && ad('K') && `Kiracı olarak ${ad('K')} kaydedilmiştir.`,
+      ad('') && `Mülkiyet bilgisi belirtilmeyen ilgili ${l.filter(p => !p.mulk).length > 1 ? 'kişiler' : 'kişi'}: ${ad('')}.`].filter(Boolean);
+  }
   function katYazi(b) {
     const bodrum = b.katlar.some(x => x.no < 0), ust = b.katlar.filter(x => x.no > 0).length;
     return (bodrum ? 'bodrum+' : '') + 'zemin' + (ust ? '+' + ust : '') + ' katlı';
@@ -53,22 +79,29 @@ const JER = (() => {
   const AMB = '7269 sayılı Kanunun 2. Maddesi gereği "Afete Maruz Bölge" kararı alınması ve afete maruz bölge içerisinde kalan alanda 7269 sayılı Kanunun 14. Maddesinin uygulanarak yeniden yapılaşmaya izin verilmemesi gerekmektedir.';
 
   // "3. Afet Durumu" altındaki bir bina. Seçilmeyen bilgi cümleye girmez, uydurulmaz.
-  function binaMetni(b, d, bulgu = []) {
+  function binaMetni(b, d, bulgu = [], oneri = [], ortak = []) {
     const j = b.jer, ait = aitlik(b), say = `(1 bina-${binaKonut(b)} konut)`, p = [];
     const yer = j.yamac === 'Düz alanda' ? j.kazi.startsWith('Şev') ? '' : 'düz bir alanda' : j.yamac ? `${j.egim ? kucuk(j.egim) + ' ' : ''}bir yamacın ${kucuk(j.yamac)}` : j.egim ? `${kucuk(j.egim)} bir yamaçta` : '';
     const tip = { Betonarme: 'betonarme olarak', Yığma: 'yığma tipte', Ahşap: 'ahşap olarak' }[b.yapi] || (b.yapi ? kucuk(b.yapi) + ' olarak' : '');
     const yol = /cepheli/.test(j.ulasim) ? kucuk(j.ulasim) + ' şekilde' : '';
-    p.push(`**${ait}** ${say} yapı, ${[yer, j.kazi.startsWith('Şev') ? 'şev kazısı yapılarak açılan düzlük bir alanda' : '', yol, katYazi(b) + ' ve', tip || '[yapı cinsi]'].filter(Boolean).join(' ')} inşa edilmiştir.` +
+    p.push(`**${ait === 'incelemeye konu olan' ? 'İncelemeye konu olan' : ait}** ${say} yapı, ${[yer, j.kazi.startsWith('Şev') ? 'şev kazısı yapılarak açılan düzlük bir alanda' : '', yol, katYazi(b) + ' ve', tip || '[yapı cinsi]'].filter(Boolean).join(' ')} inşa edilmiştir.` +
       (j.ulasim && !yol ? ` Konuta ulaşım ${{ 'Tali yol': 'mahalle yolundan ayrılan tali yol ile', 'Patika yol': 'patika bir yol üzerinden', Merdiven: 'yoldan merdivenle' }[j.ulasim]} sağlanmaktadır.` : ''));
+    p.push(...kisiBilgi(b));
     const YON = { 'Arkasında': 'arka kısmında', 'Önünde': 'ön kısmında', 'Sağında': 'sağ tarafında', 'Solunda': 'sol tarafında', 'Sağ arkasında': 'sağ arka kısmında', 'Sol arkasında': 'sol arka kısmında', 'Sağ önünde': 'sağ ön kısmında', 'Sol önünde': 'sol ön kısmında' };
     const ana = j.olay.filter(x => OLAY.indexOf(x) < 4).map(kucuk), yan = [j.olay.includes('Gerilme çatlağı') && 'gerilme çatlaklarının oluştuğu', j.olay.includes('İstinat duvarı yıkılmış') && 'istinat duvarının yıkıldığı', j.olay.includes('Ulaşım yolu kapanmış') && 'konuta ulaşım sağlayan yolun kapandığı'].filter(Boolean);
     const cumle = [ana.length && `${ve(ana)} meydana geldiği`, ...yan].filter(Boolean);
-    if (cumle.length) p.push(`Yapılan incelemede, konutun ${YON[b.olayYon] || 'çevresinde'} ${ve(cumle)} tespit edilmiştir.` +
+    // Bazı hazır gözlemler yönü ve olay türünü birlikte bildirir. Bir tek olay işaretliyse
+    // ayrıntılı saha cümlesinin önüne aynı yönde ikinci bir kısa olay cümlesi koyma.
+    const yon=YON[b.olayYon], ayrinti=kucuk(bulgu.join(' '));
+    const ayniOlay=ana.length===1 && yan.length===0 && !j.etki && yon &&
+      ['heyelan','yüzeysel toprak akması'].includes(ana[0]) &&
+      ayrinti.includes(`konutun ${yon}ki yamaçta ${ana[0]} meydana geldiği gözlemlenmiştir`);
+    if (cumle.length && !ayniOlay) p.push(`Yapılan incelemede, konutun ${YON[b.olayYon] || 'çevresinde'} ${ve(cumle)} tespit edilmiştir.` +
       ({ 'Malzeme konuta ulaşmış': ' Hareket eden malzemenin konuta kadar ulaştığı görülmüştür.', 'İlerlerse etkileyebilir': ' Meydana gelen olayın ilerlemesi hâlinde konutu etkileyebileceği değerlendirilmiştir.' }[j.etki] || ''));
-    if (j.hasar === 'Hasarlı') p.push('Yapıda hasar tespit edilmiştir.' + (j.hasarNot.trim() ? ' ' + nokta(j.hasarNot) : ''));
-    else if (j.hasarNot.trim()) p.push(nokta(j.hasarNot));
+    if (j.hasarNot.trim()) p.push(...j.hasarNot.split(/\n+/).filter(s=>s.trim()).map(nokta));
+    else if (j.hasar === 'Hasarlı') p.push('Yapıda hasar tespit edilmiştir.');
     else if (j.hasar === 'Hasarsız') p.push('İnceleme tarihi itibarıyla yapıda olaya bağlı herhangi bir hasar gözlenmemiştir.');
-    p.push(...bulgu);
+    const ara=p.length;
     const izle = 'Olayın meydana geldiği yamacın topografik, morfolojik ve jeolojik yapısı dikkate alındığında';
     p.push(...({
       'NAKİL': [`Mevcut durum ve yapılan incelemeler dikkate alındığında, ${ait} binanın ${say} can ve mal güvenliğinin sağlanması amacıyla ${olurYazi(d)} kapsamında boşaltılarak güvenli bir alana **nakledilmesi** gerektiği kanaatine varılmıştır.`, `Olayın etki alanına göre sınırları belirlenen alan için ${AMB}`],
@@ -80,7 +113,17 @@ const JER = (() => {
       'Meydana gelen olay konuta etkili değil': ['İnceleme tarihi itibarıyla meydana gelen olayın konut üzerinde doğrudan bir etkisinin bulunmadığı kanaatine varılmıştır.'],
       'Afet olayı gözlemlenmedi': ['İnceleme tarihi itibarıyla konutun bulunduğu alanda herhangi bir doğal afet olayına rastlanılmamıştır.']
     }[j.karar] || ['[Bu bina için karar seçilmemiş.]']));
-    return p;
+    const bilinen=new Set();
+    for(const s of [...ortak,...p])KALIP.tek(s.replace(/\*\*/g,''),bilinen);
+    const temiz=l=>l.map(s=>KALIP.tek(s,bilinen)).filter(Boolean);
+    return [...p.slice(0,ara),...temiz(bulgu),...p.slice(ara),...temiz(oneri)];
+  }
+  function binaParagraflari(b,i,d,ortak) {
+    const {hasar,saha,oneri}=ortak.binalar[i];
+    const bol=s=>s.split(/\n+/).filter(Boolean);
+    const j={...b.jer,hasarNot:hasar};
+    if(b.jer.hasarNot.trim() && !hasar) j.hasar='';
+    return binaMetni({...b,jer:j},d,bol(saha),bol(oneri),[ortak.not,ortak.ek]);
   }
   const nokta = s => { const t = s.trim(); return /[.!?…]$/.test(t) ? t : t + '.'; };
 
@@ -107,7 +150,7 @@ const JER = (() => {
     if (jeo.bina) p.push(`${say(jeo)} önlem yönünden değerlendirilmesi amacıyla olayın geliştiği alanda jeolojik-jeoteknik çalışmaların ${olur} kapsamında yaptırılarak nihai kararın verilmesi gerektiği kanaatine varılmıştır.`);
     if (sev.bina) p.push(`${say(sev)} bulunduğu alanda ilgili vatandaşlarca şev düzenlemesi yapılması ve yüzey sularının drenajının sağlanması gerekmektedir.`);
     if (yok.bina) p.push(`${say(yok)} inceleme tarihi itibarıyla meydana gelen olaylardan etkilenmediği değerlendirilmiştir.`);
-    if (l.some(x => x.no)) p.push(`${ve([n.bina && 'Nakil', kep.bina && 'KEP', (on.bina || jeo.bina) && 'Önlem'].filter(Boolean))} önerilen konut sahiplerine ait isim listesi EK-1'de verilmiştir.`);
+    if (l.some(x => x.no)) p.push(`${ve([n.bina && 'Nakil', kep.bina && 'KEP', (on.bina || jeo.bina) && 'Önlem'].filter(Boolean))} önerilen yapılara ilişkin isim listesi EK-1'de verilmiştir.`);
     return { giris, p };
   }
 
@@ -118,27 +161,39 @@ const JER = (() => {
     const olurlu = l.some(y => y.no);
     if (n(y => !y.karar)) x.push(`${n(y => !y.karar)} binada karar seçilmemiş.`);
     if (n(y => !binaKisi(y.b).length)) x.push(`${n(y => !binaKisi(y.b).length)} binada kişi adı yok.`);
+    const belirsiz=n(y=>binaKisi(y.b).some(p=>!p.mulk));
+    if (belirsiz) x.push(`${belirsiz} binada mülkiyet bilgisi eksik. İlgili kişiler malik sayılmadı.`);
+    const kiraci=n(y=>y.no && !sahipler(y.b).length && binaKisi(y.b).some(p=>p.mulk==='K'));
+    if (kiraci) x.push(`EK-1’de ${kiraci} binada kiracı kaydı var, malik veya hissedar kaydı yok.`);
+    if (!d.afet.length) x.push('Afet türü seçilmemiş.');
+    else if (d.etutler.some(k=>k.afet && !d.afet.includes(k.afet))) x.push('Bazı etütlerin afet türü raporda seçili değil.');
     if (n(y => !y.b.yapi)) x.push(`${n(y => !y.b.yapi)} binada yapı cinsi yok.`);
     if (n(y => y.no && !(y.b.jer.ada && y.b.jer.parsel))) x.push(`EK-1'e girecek ${n(y => y.no && !(y.b.jer.ada && y.b.jer.parsel))} binanın ada/parseli yok.`);
     const celiski = n(y => KARAR.indexOf(y.karar) > 4 && y.b.jer.etki === 'Malzeme konuta ulaşmış' || y.karar === 'Afet olayı gözlemlenmedi' && y.b.jer.olay.length);
     if (celiski) x.push(`${celiski} binada karar ile seçilen olay veya etki birbirini tutmuyor.`);
     const noktasiz = d.etutler.reduce((t, k) => t + SAHA.binalar(k).filter(b => !b.q).length, 0);
     if (noktasiz) x.push(`${noktasiz} binanın yeri haritada işaretlenmemiş; uydu görüntüsünde adı çıkmaz.`);
+    const noktalar=d.etutler.flatMap(k=>SAHA.binalar(k));
+    const tahmin=noktalar.filter(p=>p.tur==='tahmin').length;
+    if(tahmin) x.push(`${tahmin} bina noktası ekip konumundan bakış yönünde 12 m ileride tahmin edildi. Haritadan doğrula.`);
+    const ekip=noktalar.filter(p=>['ekip','etut'].includes(p.tur)).length;
+    if(ekip) x.push(`${ekip} bina için yalnız ekip veya etüt noktası var. Haritadan doğrula.`);
     const tc = new Map(), kisiler = l.flatMap(y => binaKisi(y.b)).filter(p => p.tc);
     for (const p of kisiler) tc.set(p.tc, (tc.get(p.tc) || new Set()).add(adYaz(p.ad)));
     for (const s of tc.values()) if (s.size > 1) x.push(`${ve([...s])} için aynı T.C. kimlik no girilmiş.`);
     for (const koy of d.koyler) { const y = d.yer[koy]; if (+y?.hane && +y.nufus && +y.hane >= +y.nufus) x.push(`${yerAd(koy)}: hane sayısı (${y.hane}) nüfustan (${y.nufus}) küçük olmalı.`); if (/\[(etüt tarihi|rapor tarihi|olur tarihi|olur sayısı|kaçıncı| )\]/.test(y?.onceki || '')) x.push(`${yerAd(koy)}: önceki çalışmalarda [ ] ile boş kalan yer var.`); }
-    const bosluk = d.etutler.reduce((t, k) => t + [k.not, k.ekNot, ...k.binalar.map(b => b.jer.hasarNot)].reduce((m, s) => m + KALIP.say(s), 0), 0);
+    const bosluk = d.etutler.reduce((t, k) => t + [k.not, k.ekNot, ...k.binalar.flatMap(b => [b.jer.hasarNot, b.jer.sahaNotu, b.jer.ekNot])].reduce((m, s) => m + KALIP.say(s), 0), 0);
     if (bosluk) x.push(`Saha notlarında doldurulmamış ${bosluk} boşluk var.`);
     if (!d.afetTarihi) x.push('Afetin tarihi girilmemiş.');
     if (!d.raporTarihi) x.push('Rapor tarihi girilmemiş.');
     if (!d.aydes) x.push('AYDES olay no girilmemiş.');
     if (olurlu && !(d.olurTarih && d.olurSayi)) x.push('Genel Hayata Etkililik Oluru\'nun tarihi veya sayısı eksik.');
-    if (d.olurTarih && d.raporTarihi && d.olurTarih > d.raporTarihi) x.push(`Olur tarihi (${tarih(d.olurTarih)}) rapor tarihinden (${tarih(d.raporTarihi)}) sonra.`);
+    // Olur, etkilenen sayısı belirlendikten sonra alınabilir. Tarih sırasını yalnız afet, etüt ve rapor için denetle.
     const et = d.etutler.map(k => k.etutTarihi).filter(Boolean).sort();
     if (d.afetTarihi && et[0] && et[0] < d.afetTarihi) x.push(`Etüt tarihi (${tarih(et[0])}) afet tarihinden (${tarih(d.afetTarihi)}) önce.`);
     if (d.raporTarihi && et.length && et.at(-1) > d.raporTarihi) x.push(`Etüt tarihi (${tarih(et.at(-1))}) rapor tarihinden (${tarih(d.raporTarihi)}) sonra.`);
     for (const koy of d.koyler) if (!d.yer[koy]?.onceki?.trim()) x.push(`${yerAd(koy)}: önceki çalışmalar boş.`);
+    if (d.etutler.some(k=>k._taslak)) x.push('Seçilenler arasında taslak etüt var.');
     if (!d.etutler.some(k => k.ekip.length)) x.push('Etüt ekibi seçilmemiş.');
     return x;
   }
@@ -198,8 +253,8 @@ const JER = (() => {
       ...Array.from({ length: Math.max(sol.length, sag.length) }, (_, i) => satir([...(sol[i] || ['', '']), ...(sag[i] || ['', ''])].map((v, j) => hucre(v, G4[j], { kalin: j % 2 === 0, boy: 22 }))))]));
     g.push(B('1. AMAÇ VE KAPSAM:'));
     const olurlu = d.olurTarih || d.olurSayi || l.some(x => x.no), yer = `${baslik(d.ilce)} ilçesi ${yerler(koyler)}`;
-    const tek = l.length === 1 ? sahipler(l[0].b) : [];
-    g.push(G(tek.length ? `Rize ili ${yer} ${yonelme(ve(tek))} ait konutun, ${olurlu ? olurYazi(d) + ' kapsamında' : '7269 sayılı Afetler Kanunu çerçevesinde'} mahallinde incelenmesi.` : `Rize ili ${yer} meydana gelen ${kucuk(ve(d.afet)) || '[afet türü]'} olaylarının ${olurlu ? olurYazi(d) + ' kapsamında' : '7269 sayılı Afetler Kanunu çerçevesinde'} incelenmesi.`));
+    const tek = l.length === 1 ? aitlik(l[0].b) : '';
+    g.push(G(tek ? `Rize ili ${yer} ${tek} konutun, ${olurlu ? olurYazi(d) + ' kapsamında' : '7269 sayılı Afetler Kanunu çerçevesinde'} mahallinde incelenmesi.` : `Rize ili ${yer} meydana gelen ${kucuk(ve(d.afet)) || '[afet türü]'} olaylarının ${olurlu ? olurYazi(d) + ' kapsamında' : '7269 sayılı Afetler Kanunu çerçevesinde'} incelenmesi.`));
     g.push(B('2. ÖNCEKİ ÇALIŞMALAR:'));
     koyler.forEach((k, i) => {
       if (koyler.length > 1) g.push(P(`2.${i + 1}. ${yerAd(k)}${mah ? ' Mahallesi' : ' Köyü'}`, { kalin: true, egik: true, girinti: true, birlikte: true, once: 120 }));
@@ -213,20 +268,27 @@ const JER = (() => {
       if (koyler.length > 1 && k.koy !== sonKoy) g.push(P(yerAd(k.koy) + (mah ? ' Mahallesi' : ' Köyü'), { kalin: true, egik: true, alti: true, birlikte: true, once: 160 }));
       sonKoy = k.koy;
       const r = await d.gorseller(k); eksik += r.eksik || 0;
+      const satirlar = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+      const cok = k.binalar.length > 1, ortak = RAPOR.notlar(k);
+      if (cok && (ortak.not || ortak.ek)) {
+        g.push(P(`${d.etutler.indexOf(k) + 1}. inceleme alanı (${k.binalar.length} bina)`, { kalin: true, birlikte: true, once: 140 }));
+        for (const s of satirlar(ortak.not)) g.push(G(s));
+      }
       for (const [i, b] of k.binalar.entries()) {
-        // Saha notu bulgudur, karardan önce gelir; ek notlar (öneriler) karardan sonra.
-        const satir = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-        binaMetni(b, d, i ? [] : satir(k.not)).forEach((s, n) => g.push(G((n ? '' : `**3.${++no}.** `) + s)));
-        if (!i) for (const s of satir(k.ekNot)) g.push(G(s));
+        binaParagraflari(b,i,d,ortak).forEach((s,n)=>g.push(G((n?'':`**3.${++no}.** `)+s)));
         await fotolar(r.fotolar.filter(x => (x.bina ?? 0) === i));
         if (!i && r.uydu) g.push(orta(await resim(r.uydu, 5400000, 4050000)));
+      }
+      if (cok && ortak.ek) {
+        g.push(P('İnceleme alanına ilişkin ortak öneriler', { kalin: true, birlikte: true }));
+        for (const s of satirlar(ortak.ek)) g.push(G(s));
       }
     }
     // Özet çizelge
     g.push(P('İNCELENEN BİNA BİLGİLERİNE AİT ÖZET ÇİZELGE', { hiza: 'center', kalin: true, birlikte: true, once: 200 }));
     const G5 = [700, 3100, 1500, 2700, 1638]; let sira = 0;
     g.push(tablo(G5, [satir(['Sıra No', 'Adı Soyadı', 'Baba Adı', 'Açıklama', 'Konum'].map((v, i) => hucre(v, G5[i], { kalin: true, hiza: 'center' })), { baslik: true }),
-      ...l.flatMap(x => (binaKisi(x.b).length ? binaKisi(x.b) : [{ ad: '' }]).map(p => satir([String(++sira), p.ad ? adYaz(p.ad) : '[isim girilmemiş]', p.baba ? adYaz(p.baba) : '', x.karar || '[seçilmemiş]', yerAd(x.koy) + (mahalleMi(x.koy) ? ' Mah.' : '')].map((v, i) => hucre(v, G5[i], { hiza: i === 1 ? 'left' : 'center' })))))]));
+      ...l.flatMap(x => (binaKisi(x.b).length ? binaKisi(x.b) : [{ ad: '' }]).map(p => satir([String(++sira), p.ad ? kisiEtiket(p) : '[isim girilmemiş]', p.baba ? adYaz(p.baba) : '', x.karar || '[seçilmemiş]', yerAd(x.koy) + (mahalleMi(x.koy) ? ' Mah.' : '')].map((v, i) => hucre(v, G5[i], { hiza: i === 1 ? 'left' : 'center' })))))]));
     g.push(B('4. SONUÇ VE ÖNERİLER:'));
     const s = sonuc(d, l); g.push(G(s.giris)); for (const m of s.p) g.push(P(m, { madde: true }));
     // İmza ve onay
@@ -253,7 +315,7 @@ const JER = (() => {
       koyler.filter(k => ek.some(x => x.koy === k)).forEach((koy, n) => {
         if (n) g.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
         const tur = [...new Set(ek.filter(x => x.koy === koy).map(x => KISA[x.karar]))];
-        g.push(P(`EK-1: ${tur.join('/')} ÖNERİLEN YAPI SAHİPLERİ İSİM LİSTESİ`, { kalin: true, sonra: 0 }), P(`İLİ: RİZE\nİLÇESİ: ${d.ilce}\n${mahalleMi(koy) ? 'MAHALLESİ' : 'KÖYÜ'}: ${buyuk(yerAd(koy))}`, { kalin: true, hiza: 'left' }));
+        g.push(P(`EK-1: ${tur.join('/')} ÖNERİLEN YAPILARA İLİŞKİN İSİM LİSTESİ`, { kalin: true, sonra: 0 }), P(`İLİ: RİZE\nİLÇESİ: ${d.ilce}\n${mahalleMi(koy) ? 'MAHALLESİ' : 'KÖYÜ'}: ${buyuk(yerAd(koy))}`, { kalin: true, hiza: 'left' }));
         let sn = 0;
         const sat = ek.filter(x => x.koy === koy).flatMap(x => {
           const kk = x.b.katlar.flatMap(kat => kat.kisiler.filter(p => p.ad).map(p => ({ p, kat })));
@@ -264,11 +326,11 @@ const JER = (() => {
         });
         g.push(tablo(G1, [satir(H1.map((v, i) => hucre(v, G1[i], { dikey: ![9, 10, 11, 12].includes(i), kalin: true, hiza: 'center', boy: 14 })), { baslik: true, yuk: 2700 }), ...sat]));
       });
-      g.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>', P('EK-2: HARİTA İÇİN BİNA NOKTALARI (YAKLAŞIK)', { kalin: true }), P('Harita, harita mühendisi tarafından 1/1000 ölçekli hâlihazır üzerine çizilecektir. Aşağıdaki noktalar telefonun GPS\'inden veya uydu görüntüsünden alınmıştır, ölçü değildir.'));
+      g.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>', P('EK-2: HARİTA İÇİN BİNA NOKTALARI (YAKLAŞIK)', { kalin: true }), P('Harita, harita mühendisi tarafından 1/1000 ölçekli hâlihazır üzerine çizilecektir. Noktaların kaynağı tabloda belirtilmiştir. Yaklaşık konumlar ölçü yerine geçmez.'));
       const G2 = [900, 4700, 2300, 2000, 2000, 2600];
-      g.push(tablo(G2, [satir(['No', 'Sahipleri', 'Yer', 'Y (ITRF96 42-3)', 'X (ITRF96 42-3)', 'Kaynak'].map((v, i) => hucre(v, G2[i], { kalin: true, hiza: 'center' })), { baslik: true }), ...ek.map(x => {
+      g.push(tablo(G2, [satir(['No', 'İlgili kişiler', 'Yer', 'Y (ITRF96 42-3)', 'X (ITRF96 42-3)', 'Kaynak'].map((v, i) => hucre(v, G2[i], { kalin: true, hiza: 'center' })), { baslik: true }), ...ek.map(x => {
         const q = SAHA.binalar(x.k)[x.i].q, t = q && tm42(q.enlem, q.boylam);
-        return satir([String(x.no), sahipler(x.b).join(', '), yerAd(x.koy), t ? t.y.toFixed(1) : '-', t ? t.x.toFixed(1) : '-', !q ? 'Nokta yok' : x.b.haritaKonum ? 'Uydu görüntüsünden' : 'Telefon GPS'].map((v, i) => hucre(v, G2[i], { hiza: i === 1 ? 'left' : 'center' })));
+        return satir([String(x.no), binaKisi(x.b).map(kisiEtiket).join(', '), yerAd(x.koy), t ? t.y.toFixed(1) : '-', t ? t.x.toFixed(1) : '-', SAHA.binalar(x.k)[x.i].kaynak].map((v, i) => hucre(v, G2[i], { hiza: i === 1 ? 'left' : 'center' })));
       })]));
     }
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', T = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/', C = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
@@ -283,7 +345,7 @@ const JER = (() => {
   function kml(d) {
     const l = duz(d), nk = q => q.map(p => p.map(v => v.toFixed(7)).join(',') + ',0').join(' ');
     return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>JER bina noktaları (yaklaşık)</name><Style id="c"><LineStyle><color>ff0000ff</color><width>3</width></LineStyle></Style>' +
-      l.map(x => { const q = SAHA.binalar(x.k)[x.i].q; return q ? `<Placemark><name>${xe(`${x.no ? x.no + '. ' : ''}${sahipler(x.b).join(', ') || 'Bina'}`)}</name><description>${xe(`${yerAd(x.koy)} - ${x.karar || 'karar yok'}`)}</description><Point><coordinates>${q.boylam.toFixed(7)},${q.enlem.toFixed(7)},0</coordinates></Point></Placemark>` : ''; }).join('') +
+      l.map(x => { const q = SAHA.binalar(x.k)[x.i].q; return q ? `<Placemark><name>${xe(`${x.no ? x.no + '. ' : ''}${binaKisi(x.b).map(kisiEtiket).join(', ') || 'Bina'}`)}</name><description>${xe(`${yerAd(x.koy)} - ${x.karar || 'karar yok'} · ${SAHA.binalar(x.k)[x.i].kaynak}`)}</description><Point><coordinates>${q.boylam.toFixed(7)},${q.enlem.toFixed(7)},0</coordinates></Point></Placemark>` : ''; }).join('') +
       d.etutler.flatMap(k => k.cizgiler || []).map(c => `<Placemark><name>Ekibin çizimi (yaklaşık)</name><styleUrl>#c</styleUrl><LineString><coordinates>${nk(c)}</coordinates></LineString></Placemark>`).join('') + '</Document></kml>';
   }
 
@@ -304,19 +366,72 @@ const JER = (() => {
     }
     return p.map(s => s.replace(/ {2,}/g, ' ').replace(/[“”]/g, '"').replace(/[’‘]/g, "'"));
   }
-  function oku(metin) {
+  const TARIH=String.raw`(\d{1,2})\s*[.,/]\s*(\d{1,2})\s*[.,/]\s*(\d{4})(?!\d)`;
+  function iso(m) {
+    if(!m)return '';
+    const t=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+    return Number.isFinite(Date.parse(t)) && new Date(t).toISOString().slice(0,10)===t ? t : '';
+  }
+  function kapak(metin) {
+    const bas=buyuk(metin || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+    const bul=ad=>bas.match(new RegExp(ad+String.raw`\s*TARIH[I]?[ I|:;.,—–-]{0,12}`+TARIH));
+    const m=bul('ETUT'), etut=iso(m), rapor=iso(bul('RAPOR(?: AR)?'));
+    const aralik=etut && bas.slice(m.index+m[0].length).match(new RegExp(String.raw`^\s*[-–—]\s*`+TARIH));
+    const bitis=iso(aralik);
+    return {etut,etutSon:bitis>etut?bitis:'',rapor};
+  }
+  // Metni yalnız sonuç bölümünde ve cümle sınırları içinde tara. Bir konut sayısı iki
+  // karara atanmaz. Koşullu, olumsuz ya da birbiriyle çelişen ifadeleri sayıya çevirme.
+  function kararOku(son) {
+    const parcalar=son.replace(/^\s*4\s*[.,]?\s*SONU[ÇC]\s+VE\s+[ÖO]NER[İI]LER\s*[:.]?/i,'')
+      .split(/\n\s*(?:[>➢•►●▪]|[-–]\s+)|[➢•►]|(?<=[.!?])(?<!\d\.)\s+(?=[^\d]|\d{1,4}\s+(?:bina|konut))/u)
+      .map(s=>s.replace(/\s+/g,' ').replace(/^[>:\s]+/,'').trim()).filter(Boolean);
+    const adet={nakil:new Map(),kep:new Map()}, oneriler=[], dayanak=[];
+    for(const asıl of parcalar){
+      const s=kucuk(asıl).replace(/i\u0307/g,'i');
+      if(/(?<!\p{L})ek\s*[-–]?\s*1\b|isim listesi|hak sahipli[ğg]i|rapor eki harita/u.test(s))continue;
+      const jeo=/jeo(?:lojik\s*[-–/ ]\s*(?:ve\s+)?jeo)?teknik|jeolojik\s+(?:etü[tde]|çalışma)|şev stabilite analizi/.test(s);
+      const onlem=/önlem|istinat (?:duvar|yapı)|şev (?:düzenle|ıslah)|drenaj (?:sistem|hatt|kanal)|koruma duvar/.test(s);
+      const oner=/öneril|uygun görül|uygun bulun|gerekm|gerekti|karar[ıi]? veril|yaptırıl|alınması|yapılması|değerlendirilme|kanaatine varıl|iptal edil|vazgeçil|gerek görül/.test(s);
+      if((jeo||onlem) && oner && !oneriler.some(o=>o.metin===asıl)){
+        oneriler.push({tur:jeo?'Jeolojik-jeoteknik etüt':'Önlem',metin:asıl});
+      }
+      const kararlar=[...s.matchAll(/nakled[\p{L}]*|nakli(?:ne|nin|ni)?(?!\p{L})|nakil(?:leri|lerine)?(?!\p{L})|kontrol\s+et[üu](?:t|d)[\p{L}]*|(?<!\p{L})k\.?\s*e\.?\s*p(?:['’][\p{L}]+)?(?!\p{L})/gu)];
+      if(!kararlar.length)continue;
+      if(!dayanak.includes(asıl))dayanak.push(asıl);
+      if(!oner || /görülme|bulunma|yok(?:tur)?\b|gerekme(?!ktedir)|gerektirme|verilme(?:di|miş|mesi)|yer olmadığı|uygun bulunma|önerilmem|uygun değerlendirilmeme|verilmem|nakledilmem|olmadı|değil|iptal|vazgeç|ya da|veya|halinde|hâlinde|durumunda|takdirde|önerilme(?:miş|di)|nakledilme(?:di|miş)|gerektiğinde|karar verilerek değerlendiril|nihai karar/.test(s))continue;
+      let sonIndex=0;
+      for(const m of kararlar) {
+        const kesit=s.slice(sonIndex,m.index); sonIndex=m.index+m[0].length;
+        const sayilar=[...kesit.matchAll(/(?<![\p{L}\d./,-])(\d{1,5})\s*(?:ayrı\s+|adet\s+)?konut[\p{L}]*/gu)];
+        if(sayilar.length!==1)continue;
+        const sayi=sayilar[0][1];
+        if(!+sayi)continue;
+        adet[m[0].startsWith('nak')?'nakil':'kep'].set(s.slice(0,m.index),sayi);
+      }
+    }
+    const tek=x=>x.size===1?[...x.values()][0]:'';
+    return {nakil:tek(adet.nakil),kep:tek(adet.kep),oneriler,dayanak};
+  }
+  function oku(metin,tablo='',word=false) {
     const a = metin.match(BAS2), b = metin.match(BAS3), c = metin.match(BAS4);
     if (!a || !b || b.index < a.index) return null;
-    const p = paragraflar(metin.slice(a.index + a[0].length, b.index)), bolum = [];
-    for (const s of p) { const m = s.match(/^\W*2\s*[.,]\s*\d+\s*[.,]?\s*(.{2,40}?)\s*(Mahallesi|Mah\.?|K[öo]y[üu])?\s*:?$/i); if (m) bolum.push({ ad: m[1].trim(), p: [] }); else { if (!bolum.length) bolum.push({ ad: '', p: [] }); bolum.at(-1).p.push(s); } }
-    const bas = metin.slice(0, a.index), son = c ? metin.slice(c.index) : '', dis = (bas + metin.slice(b.index)).replace(/\s+/g, ' ');
-    const T = '(\\d{2})[.,](\\d{2})[.,](\\d{4})', iso = m => m ? `${m[3]}-${m[2]}-${m[1]}` : '';
-    const sayac = new Map();
-    for (const m of dis.matchAll(new RegExp(T + '\\s*tarih(?:li)?\\s*ve\\s*(\\d{5,8})\\s*say[ıi]l[ıi]', 'gi'))) { const k = iso(m) + '|' + m[4]; sayac.set(k, (sayac.get(k) || 0) + 1); }
-    const olur = [...sayac].sort((x, y) => y[1] - x[1])[0]?.[0].split('|') || ['', ''];
-    const sonra = ad => iso(bas.replace(/\s+/g, ' ').match(new RegExp(ad + '\\D{0,25}' + T, 'i')));
-    const cum = son.replace(/\s+/g, ' ').split(/➢|>|(?<=\D)\.\s/), konut = re => { if (!c) return ''; for (const s of cum) if (re.test(s)) { const m = s.match(/\d+\s*bina\D{0,25}?(\d+)\s*konut/i) || s.match(/(\d+)\s*konut/i); if (m) return m[1]; } return '0'; };
-    return { bolum: bolum.map(x => ({ ad: x.ad, metin: x.p.join('\n') })), etut: sonra('ET[ÜU]T\\s*TAR[İI]H[İI]'), rapor: sonra('RAPOR\\s*TAR[İI]H[İI]'), olurTarih: olur[0], olurSayi: olur[1], sonucVar: !!c, nakil: konut(/nakled|nakline/i), kep: konut(/Kontrol\s+Et[üu]t/i) };
+    const ham=metin.slice(a.index+a[0].length,b.index).replace(/^\s*[:.]?\s*/,'');
+    const p=word ? ham.split(/\n+/).map(s=>s.trim()).filter(Boolean) : paragraflar(ham), bolum=[];
+    for (const s of p) { const m = s.match(/^\W*2\s*[.,]\s*\d+\s*[.,]?\s*(.{2,40}?)\s*(Mahalles[İiI]|Mah\.?|K[öo]y[üu])?\s*:?$/i); if (m) bolum.push({ ad: m[1].trim(), p: [] }); else { if (!bolum.length) bolum.push({ ad: '', p: [] }); bolum.at(-1).p.push(s); } }
+    const bas=metin.slice(0,a.index), son=c && c.index>b.index ? metin.slice(c.index).split(/^\s*(?:TASD[İI]K OLUNUR|[İI]NCELEME [Vv][Ee] TASV[İI]P|EK\s*[-–]?\s*1\s*[:.])/im)[0] : '';
+    const dis=(bas+' '+son).replace(/\s+/g,' ');
+    const cokYer=bolum.length>1 || /mahallelerinde|köylerinde|mahalleleri ve|köyleri ve/.test(kucuk(bas));
+    const olurlar=new Map();
+    const oRe=new RegExp(TARIH+String.raw`\s*tarih(?:li)?\s*ve\s*(\d{5,10})\s*say[ıi]l[ıi]\s*["“”'’]?\s*Genel\s+Hayata\s+Etkili(?:lik|\s+Afet\s+B[öo]lgesi)\s+Olur`,'gi');
+    for(const m of dis.matchAll(oRe)){
+      const t=iso(m); if(!t)continue;
+      const ad=/afet bölgesi/i.test(m[0])?'Genel Hayata Etkili Afet Bölgesi Oluru':'Genel Hayata Etkililik Oluru';
+      const k=t+'|'+m[4]; if(!olurlar.has(k))olurlar.set(k,{olurTarih:t,olurSayi:m[4],olurAd:ad});
+    }
+    const olur=olurlar.size===1?[...olurlar.values()][0]:{olurTarih:'',olurSayi:'',olurAd:''};
+    const ilk=kapak(bas), ek=kapak(tablo), tarihler={etut:ilk.etut||ek.etut,rapor:ilk.rapor||ek.rapor,etutSon:ilk.etutSon||(!ilk.etut||ilk.etut===ek.etut?ek.etutSon:'')};
+    return {bolum:bolum.map(x=>({ad:x.ad,metin:x.p.join('\n')})),...tarihler,...olur,cokYer,sonucVar:!!son,...kararOku(son)};
   }
   const SIRA = ['birinci', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu', 'on birinci', 'on ikinci', 'on üçüncü', 'on dördüncü', 'on beşinci'];
   // Bir önceki etüdün kaçıncı olduğu metinde yazıyorsa yeni sıra ondan bulunur.
@@ -326,11 +441,24 @@ const JER = (() => {
     SIRA.forEach((s, i) => { if (new RegExp(`(^|[^\\p{L}])${s} etüt`, 'u').test(k)) n = Math.max(n, i + 1); });
     return n ? SIRA[n] || '' : '';
   }
-  // Yüklenen JER'in kendisi için önceki çalışmalara eklenecek kalıp cümle.
-  function sonCumle(koy, onceki, r, sayi) {
-    const b = v => v === '' || v == null ? '[ ]' : v, n = String(b(sayi.nakil)), kep = String(b(sayi.kep)), s = sira(onceki), x = [];
-    if (n !== '0') x.push(`${n} konutun nakledilmesi`); if (kep !== '0') x.push(`${kep} konutun ${n !== '0' ? 'ise ' : ''}Kontrol Etütleri Programında izlenmesi`);
-    return `${yerler([koy])} ${s || '[kaçıncı]'} etüt ${tarih(r.etut) || '[etüt tarihi]'} tarihinde yapılmış olup ${tarih(r.rapor) || '[rapor tarihi]'} tarihli jeolojik etüt raporu hazırlanmıştır. Bahsi geçen raporda ${tarih(r.olurTarih) || '[olur tarihi]'} tarih ve ${r.olurSayi || '[olur sayısı]'} sayılı Genel Hayata Etkililik Oluru kapsamında ${x.length ? ve(x) + ' uygun görülmüştür.' : 'nakledilecek veya izlenecek ölçüde etkilenen konut bulunmadığı belirtilmiştir.'}`;
+  // Boş değer bilinmeyen bilgidir. Özeti yalnız doğrulanan alanlarla kur.
+  function sonCumle(koy,onceki,r,sayi) {
+    const x=[],p=[],n=String(sayi.nakil??'').trim(),kep=String(sayi.kep??'').trim();
+    const say=v=>/^\d{1,5}$/.test(v) && Number(v)>0;
+    const s=sira(onceki), yer=koy && koy!=='[yer]' ? yerler([koy])+' ' : '';
+    const gun=tarih(r.etut),bitis=tarih(r.etutSon),rapor=tarih(r.rapor);
+    if(gun) {
+      const zaman=bitis && bitis!==gun ? `${gun}–${bitis} tarihleri arasında` : `${gun} tarihinde`;
+      p.push(`${yer}${s?s+' ':''}etüt ${zaman} yapılmış`+(rapor?` olup ${rapor} tarihli jeolojik etüt raporu hazırlanmıştır.`:'tır.'));
+    } else if(rapor)p.push(`${yer}${rapor} tarihli jeolojik etüt raporu düzenlenmiştir.`);
+    if(say(n))x.push(`${n} konutun nakledilmesi`);
+    if(say(kep))x.push(`${kep} konutun ${say(n)?'ise ':''}Kontrol Etütleri Programında izlenmesi`);
+    if(x.length) {
+      const olur=r.olurTarih && r.olurSayi ? `${tarih(r.olurTarih)} tarih ve ${r.olurSayi} sayılı ${r.olurAd||'Olur'} kapsamında ` : '';
+      p.push(`${rapor?'Bahsi geçen raporda':'Raporda'} ${olur}${ve(x)} uygun görülmüştür.`);
+    }
+    if(sayi.ek?.trim())p.push(sayi.ek.trim());
+    return p.join(' ');
   }
-  return { KARAR, SEC, OLAY, MULK, AMAC, BAS3, BAS4, bina, kisi, adYaz, yonelme, sahipler, aitlik, mahalleMi, yerAd, tarih, binaMetni, uyarilar, word, kml, tm42, oku, sira, sonCumle, duz };
+  return { KARAR, SEC, OLAY, MULK, AMAC, BAS3, BAS4, bina, kisi, adYaz, yonelme, adlar, sahipler, aitlik, etiket, mahalleMi, yerAd, tarih, binaMetni, binaParagraflari, uyarilar, word, kml, tm42, kapak, oku, sira, sonCumle, duz };
 })();

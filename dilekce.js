@@ -45,6 +45,15 @@ const DILEKCE = (() => {
   const duzelt = t => t.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
   const betik = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('Okuma dosyası yüklenemedi')); document.head.append(s); });
+  // Rize JER kapağındaki sağ tabloyu, imza ve başlıklardan ayrı olarak okut.
+  async function kapak(blob) {
+    const im=await createImageBitmap(blob), c=document.createElement('canvas');
+    try {
+      c.width=Math.round(.46*im.width); c.height=Math.round(.255*im.height);
+      c.getContext('2d').drawImage(im,-Math.round(.46*im.width),-Math.round(.19*im.height));
+      return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Kapak okunamadı')),'image/png'));
+    } finally { im.close(); c.width=c.height=0; }
+  }
   // Birkaç sayfa aynı okuyucuyla okunur; iş bitince kapat() çağrılmalıdır.
   async function okuyucu(ilerleme) {
     if (!window.Tesseract) await betik('./okuma-tesseract.js');
@@ -55,7 +64,7 @@ const DILEKCE = (() => {
       logger: m => { if (m.status === 'recognizing text') ilerleme?.(Math.round(m.progress * 100)); }
     });
     return {
-      async oku(blob) { const { text, confidence } = (await w.recognize(blob)).data; return { metin: duzelt(text), guven: Math.round(confidence) || 0 }; },
+      async oku(blob,parcali=false) { const { text, confidence } = (await w.recognize(blob,parcali?{tessedit_pageseg_mode:'11'}:{})).data; return { metin: duzelt(text), guven: Math.round(confidence) || 0 }; },
       kapat: () => w.terminate()
     };
   }
@@ -126,5 +135,5 @@ const DILEKCE = (() => {
     // Yarım puanlık fark yalnız son kullanılan ilçedir; tek başına kesinlik saymaz.
     return { adaylar: varsa.slice(0, 4).map(({ ilce, koy }) => ({ ilce, koy })), kesin: varsa.length > 0 && varsa[0].p >= 5 && (varsa.length === 1 || varsa[0].p - varsa[1].p >= 1) };
   }
-  return { sayfalar, okuyucu, guvenilir, gizle, tarihler, yer };
+  return { sayfalar, okuyucu, kapak, guvenilir, gizle, tarihler, yer };
 })();

@@ -16,11 +16,19 @@ const SAHA = (() => {
   };
   const mesafe = (a, b) => Math.hypot((a.enlem - b.enlem) * 110540, (a.boylam - b.boylam) * 111320 * Math.cos(a.enlem * Math.PI / 180));
   const ileri = (q, az, m) => ({ enlem: q.enlem + m * Math.cos(az * Math.PI / 180) / 110540, boylam: q.boylam + m * Math.sin(az * Math.PI / 180) / (111320 * Math.cos(q.enlem * Math.PI / 180)) });
-  // Binanın yeri işaretlenmediyse ekibin durduğu yerden baktığı yöne 12 m ilerisi alınır.
+  // Yaklaşık konumlar işaretlenmiş bina gibi sunulmaz. Her çıktıda aynı kaynak kullanılır.
   const binalar = k => (k?.binalar || []).map((b, i) => {
     const yon = bakis(b.bakisYon), ekip = nokta(b.cekim);
-    const q = nokta(b.haritaKonum) || (ekip && yon !== null && b.bakisKural === 2 ? ileri(ekip, yon, 12) : ekip) || (k.binalar.length === 1 ? nokta(k.konum) : null);
-    return { i: i + 1, q, ekip, yon, a: azimut(b.olayYon, yon, b.bakisKural) };
+    let q = nokta(b.haritaKonum), kaynak = 'Haritada işaretlendi', tur = 'isaret';
+    if (!q && ekip && yon !== null && b.bakisKural === 2) {
+      q = ileri(ekip, yon, 12); tur = 'tahmin'; kaynak = 'Tahmini (GPS ve pusula, 12 m ileri)';
+    } else if (!q && ekip) {
+      q = ekip; tur = 'ekip'; kaynak = 'Ekibin GPS konumu';
+    } else if (!q && k.binalar.length === 1 && valid(k.konum)) {
+      q = nokta(k.konum); tur = 'etut';
+      kaynak = 'Etüt noktası (' + (k.konum.elle ? k.konum.kaynak === 'elle' ? 'elle girildi' : 'haritadan' : 'GPS') + ')';
+    } else if (!q) { tur = 'yok'; kaynak = 'Nokta yok'; }
+    return { i: i + 1, q, ekip, yon, tur, kaynak, a: azimut(b.olayYon, yon, b.bakisKural) };
   });
 
   // Haritada parmakla çizilen kırmızı çizgiler [boylam, enlem] noktalarıdır, yakınlaştırınca yerinden oynamaz.
@@ -90,11 +98,11 @@ const SAHA = (() => {
       const [x, y] = xy(b.q);
       if (b.a !== null) alt += `<g transform="translate(${x} ${y}) rotate(${b.a})"><ellipse cy="-44" rx="36" ry="24" fill="#e22b29" fill-opacity=".45" stroke="#fff" stroke-width="5"/><ellipse cy="-44" rx="36" ry="24" fill="none" stroke="#e22b29" stroke-width="2.5"/></g>`;
       if (b.ekip) { const [u, v] = xy(b.ekip); if (b.yon !== null) orta += isin(u, v, b.yon); orta += ben(u, v); }
-      ust += `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="4" fill="#0f4c3a" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#fff">${b.i}</text>`;
+      ust += `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="4" fill="${b.tur === 'isaret' ? '#0f4c3a' : '#925309'}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#fff">${b.i}</text>`;
     }
     return alt + orta + ust;
   }
-  // JER görüntüsünde binanın yanına sahibinin adı yazılır.
+  // JER görüntüsünde bina etiketi mülkiyet bilgisine göre hazırlanır.
   const kacis = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   function etiket(ad, x, y) {
     const l = []; for (const s of ad.split(' ')) { if (l.length && (l.at(-1) + ' ' + s).length <= 30) l[l.length - 1] += ' ' + s; else l.push(s); }
@@ -105,7 +113,7 @@ const SAHA = (() => {
   function svg(k, g, canli = null, adlar = null) {
     const xy = izdusum(g), cizgi = cizgiSvg(k, xy), bs = binalar(k).map(b => ({ ...b, a: cizgi ? null : b.a, ...(adlar ? { ekip: null } : {}) })), m = olcek(g) * Math.cos((2 * Math.atan(Math.exp(g.y * Math.PI / S)) - Math.PI / 2)), cubuk = [500, 200, 100, 50, 20].find(v => v / m < 220);
     let s = symbols(bs, xy) + cizgi;
-    if (adlar) s += adlar.map((ad, i) => bs[i]?.q && ad ? etiket(ad, ...xy(bs[i].q)) : '').join('');
+    if (adlar) s += adlar.map((ad, i) => bs[i]?.q && ad ? etiket(ad+(bs[i].tur==='isaret'?'':bs[i].tur==='tahmin'?' · Tahmini (12 m)':' · Yaklaşık nokta'), ...xy(bs[i].q)) : '').join('');
     else if (!bs.some(b => b.ekip) && valid(k.konum)) s = ben(...xy(k.konum)) + s;
     if (canli?.q) { const [x, y] = xy(canli.q); s = (canli.yon === null ? '' : isin(x, y, canli.yon)) + ben(x, y) + s; }
     const yazi = `font-family="Arial" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke"`;
