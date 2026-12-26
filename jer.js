@@ -49,27 +49,28 @@ const JER = (() => {
   const sahipler = b => adListesi(binaKisi(b).filter(p => ['M', 'H'].includes(p.mulk)));
   const unvan = p => MULK.find(([kod]) => kod === p.mulk)?.[1] || '';
   const kisiEtiket = p => adYaz(p.ad) + (unvan(p) ? ` (${kucuk(unvan(p))})` : '');
-  // Malik, hissedar ve kiracı aynı binada yer alabilir. Bilinmeyen mülkiyeti varsayma.
+  // Malik, hissedar ve kiracı aynı binada yer alabilir. Mülkiyeti seçilmemiş kişi kiracıdan önce
+  // gelir ve "ait" diye yazılır; uyarilar() bunun kontrol edilmesini ister.
   function aitlik(b) {
     const kisiler = binaKisi(b);
-    for (const [kod, rol] of [['M',''], ['H','hissedar'], ['K','kiracı']]) {
-      const l = adListesi(kisiler.filter(p => p.mulk === kod));
-      if (l.length) return kod === 'M' ? yonelme(ve(l)) + ' ait' :
+    for (const [kod, rol] of [['M',''], ['H','hissedar'], ['',''], ['K','kiracı']]) {
+      const l = adListesi(kisiler.filter(p => (p.mulk || '') === kod));
+      if (l.length) return kod === 'M' || !kod ? yonelme(ve(l)) + ' ait' :
         `${ve(l)} adlı ${l.length > 1 ? 'kişilerin' : 'kişinin'} ${rol} olduğu`;
     }
     return 'incelemeye konu olan';
   }
   const etiket = b => {
     const l = binaKisi(b);
-    return adlar(b).length && !l.some(p => p.mulk !== 'M') ? `${aitlik(b)} bina` : ve([...new Set(l.map(kisiEtiket))]);
+    return adlar(b).length && !l.some(p => p.mulk && p.mulk !== 'M') ? `${aitlik(b)} bina` : ve([...new Set(l.map(kisiEtiket))]);
   };
   function kisiBilgi(b) {
     const l = binaKisi(b);
-    const ilk = ['M','H','K'].find(k => l.some(p => p.mulk === k));
+    const ilk = ['M','H','','K'].find(k => l.some(p => (p.mulk || '') === k));
     const ad = kod => ve(adListesi(l.filter(p => (p.mulk || '') === kod)));
     return [ilk !== 'H' && ad('H') && `Hissedar olarak ${ad('H')} kaydedilmiştir.`,
       ilk !== 'K' && ad('K') && `Kiracı olarak ${ad('K')} kaydedilmiştir.`,
-      ad('') && `Mülkiyet bilgisi belirtilmeyen ilgili ${l.filter(p => !p.mulk).length > 1 ? 'kişiler' : 'kişi'}: ${ad('')}.`].filter(Boolean);
+      ilk !== '' && ad('') && `Mülkiyet bilgisi belirtilmeyen ilgili ${l.filter(p => !p.mulk).length > 1 ? 'kişiler' : 'kişi'}: ${ad('')}.`].filter(Boolean);
   }
   function katYazi(b) {
     const bodrum = b.katlar.some(x => x.no < 0), ust = b.katlar.filter(x => x.no > 0).length;
@@ -98,8 +99,10 @@ const JER = (() => {
       ayrinti.includes(`konutun ${yon}ki yamaçta ${ana[0]} meydana geldiği gözlemlenmiştir`);
     if (cumle.length && !ayniOlay) p.push(`Yapılan incelemede, konutun ${YON[b.olayYon] || 'çevresinde'} ${ve(cumle)} tespit edilmiştir.` +
       ({ 'Malzeme konuta ulaşmış': ' Hareket eden malzemenin konuta kadar ulaştığı görülmüştür.', 'İlerlerse etkileyebilir': ' Meydana gelen olayın ilerlemesi hâlinde konutu etkileyebileceği değerlendirilmiştir.' }[j.etki] || ''));
-    if (j.hasarNot.trim()) p.push(...j.hasarNot.split(/\n+/).filter(s=>s.trim()).map(nokta));
-    else if (j.hasar === 'Hasarlı') p.push('Yapıda hasar tespit edilmiştir.');
+    const hasarli = 'Yapıda hasar tespit edilmiştir.', aciklama = j.hasarNot.split(/\n+/).filter(s=>s.trim()).map(nokta);
+    // Açıklama hasardan söz etmeyebilir; seçilen "Hasarlı" bilgisi her durumda yazılır.
+    if (j.hasar === 'Hasarlı' && !aciklama.join(' ').includes(hasarli)) aciklama[0] = [hasarli, aciklama[0]].filter(Boolean).join(' ');
+    if (aciklama.length) p.push(...aciklama);
     else if (j.hasar === 'Hasarsız') p.push('İnceleme tarihi itibarıyla yapıda olaya bağlı herhangi bir hasar gözlenmemiştir.');
     const ara=p.length;
     const izle = 'Olayın meydana geldiği yamacın topografik, morfolojik ve jeolojik yapısı dikkate alındığında';
@@ -122,7 +125,7 @@ const JER = (() => {
     const {hasar,saha,oneri}=ortak.binalar[i];
     const bol=s=>s.split(/\n+/).filter(Boolean);
     const j={...b.jer,hasarNot:hasar};
-    if(b.jer.hasarNot.trim() && !hasar) j.hasar='';
+    if(b.jer.hasarNot.trim() && !hasar && j.hasar!=='Hasarlı') j.hasar='';
     return binaMetni({...b,jer:j},d,bol(saha),bol(oneri),[ortak.not,ortak.ek]);
   }
   const nokta = s => { const t = s.trim(); return /[.!?…]$/.test(t) ? t : t + '.'; };
@@ -162,7 +165,7 @@ const JER = (() => {
     if (n(y => !y.karar)) x.push(`${n(y => !y.karar)} binada karar seçilmemiş.`);
     if (n(y => !binaKisi(y.b).length)) x.push(`${n(y => !binaKisi(y.b).length)} binada kişi adı yok.`);
     const belirsiz=n(y=>binaKisi(y.b).some(p=>!p.mulk));
-    if (belirsiz) x.push(`${belirsiz} binada mülkiyet bilgisi eksik. İlgili kişiler malik sayılmadı.`);
+    if (belirsiz) x.push(`${belirsiz} binada mülkiyeti seçilmemiş kişi var. Malik değilse kişi penceresinden düzelt; metinde “ait” diye geçebilir.`);
     const kiraci=n(y=>y.no && !sahipler(y.b).length && binaKisi(y.b).some(p=>p.mulk==='K'));
     if (kiraci) x.push(`EK-1’de ${kiraci} binada kiracı kaydı var, malik veya hissedar kaydı yok.`);
     if (!d.afet.length) x.push('Afet türü seçilmemiş.');
