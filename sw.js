@@ -1,6 +1,6 @@
 // Dosyalardan biri değişince SURUM artırılmalı; telefonlar yeni sürümü o zaman indirir.
 const ONEK = 'jer-notlari-';
-const SURUM = ONEK + 'v0.12.2';
+const SURUM = ONEK + 'v0.12.3';
 const DOSYALAR = ['./', './index.html', './stil.css', './koyler.js', './nufus.js', './ekip.js', './amb-verisi.js', './saha-harita.js', './rapor.js', './jer.js', './afad.jpg', './amb.js', './jszip.min.js', './word-oku.js', './dilekce.js', './cizim.js', './kaliplar.js', './afet.js', './uygulama.js', './jer-ekran.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // Dilekçe okuma dosyaları büyük ve seyrek değişir; sürüm değişince yeniden indirilmez. Değişirse OKUMA artırılmalı.
 const OKUMA = 'jer-okuma-1';

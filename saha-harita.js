@@ -90,7 +90,9 @@ const SAHA = (() => {
 
   const isin = (x, y, yon) => `<path transform="translate(${x} ${y}) rotate(${yon})" d="M0 0L-22 -62Q0 -74 22 -62Z" fill="#1553ff" fill-opacity=".5"/>`;
   const ben = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="#1553ff" stroke="#fff" stroke-width="4"/>`;
-  function symbols(bs, project) {
+  const kare = (x, y, b, n) => `<rect x="${x - n / 2}" y="${y - n / 2}" width="${n}" height="${n}" rx="4" fill="${b.tur === 'isaret' ? '#0f4c3a' : '#925309'}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${(y + n * .24).toFixed(1)}" text-anchor="middle" font-family="Arial" font-size="${Math.round(n * .65)}" font-weight="bold" fill="#fff">${b.i}</text>`;
+  // Çizgiler numaraların altında kalır.
+  function symbols(bs, project, cizgi = '', boy = 22) {
     let alt = '', orta = '', ust = '';
     const xy = q => project(q).map(v => +v.toFixed(1));
     for (const b of bs) {
@@ -98,26 +100,43 @@ const SAHA = (() => {
       const [x, y] = xy(b.q);
       if (b.a !== null) alt += `<g transform="translate(${x} ${y}) rotate(${b.a})"><ellipse cy="-44" rx="36" ry="24" fill="#e22b29" fill-opacity=".45" stroke="#fff" stroke-width="5"/><ellipse cy="-44" rx="36" ry="24" fill="none" stroke="#e22b29" stroke-width="2.5"/></g>`;
       if (b.ekip) { const [u, v] = xy(b.ekip); if (b.yon !== null) orta += isin(u, v, b.yon); orta += ben(u, v); }
-      ust += `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="4" fill="${b.tur === 'isaret' ? '#0f4c3a' : '#925309'}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#fff">${b.i}</text>`;
+      ust += kare(x, y, b, boy);
     }
-    return alt + orta + ust;
+    return alt + orta + cizgi + ust;
   }
-  // JER görüntüsünde bina etiketi mülkiyet bilgisine göre hazırlanır.
+  // JER görüntüsünde binalarda yalnız numara durur; isimler köşedeki listede yazılır.
   const kacis = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  function etiket(ad, x, y) {
-    const l = []; for (const s of ad.split(' ')) { if (l.length && (l.at(-1) + ' ' + s).length <= 30) l[l.length - 1] += ' ' + s; else l.push(s); }
-    const w = Math.max(...l.map(s => s.length)) * 9.4 + 14, h = l.length * 20 + 8, u = Math.min(Math.max(4, x - w / 2), W - w - 4), v = y - h - 34 < 4 ? y + 24 : y - h - 24;
-    return `<rect x="${u.toFixed(1)}" y="${v.toFixed(1)}" width="${w.toFixed(1)}" height="${h}" fill="#fff" stroke="#111"/>` + l.map((s, i) => `<text x="${(u + w / 2).toFixed(1)}" y="${(v + 20 + i * 20).toFixed(1)}" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="17" font-weight="bold">${kacis(s)}</text>`).join('');
+  const EK = { isaret: '', tahmin: ' · Tahmini (12 m)', yok: ' · Nokta yok' };
+  function liste(bs, adlar, dolu) {
+    const sat = adlar.map((ad, i) => ad && bs[i] ? { b: bs[i], l: sar(ad + (EK[bs[i].tur] ?? ' · Yaklaşık nokta')) } : null).filter(Boolean);
+    if (!sat.length) return { s: '', sol: false };
+    const top = sat.reduce((a, x) => a + x.l.length, 0), o = Math.min(1, (H - 110) / (top * 27 + sat.length * 7 + 11));
+    const w = (Math.max(...sat.flatMap(x => x.l.map(en))) + 62) * o, h = (top * 27 + sat.length * 7 + 11) * o;
+    // Yeri sağ üst köşedir. Bina veya çizim listenin altında kalacaksa en az şeyi örten köşeye geçer.
+    const yer = [[W - w - 10, 10], [10, 10], [W - w - 10, H - h - 32], [10, H - h - 76]];
+    const ort = yer.map(([x, y]) => dolu.filter(([a, c]) => a > x - 18 && a < x + w + 18 && c > y - 18 && c < y + h + 18).length), n = ort.indexOf(Math.min(...ort)), [x, y] = yer[n];
+    let v = 9, s = `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${o.toFixed(3)})"><rect width="${(w / o).toFixed(1)}" height="${(h / o).toFixed(1)}" rx="4" fill="#fff" fill-opacity=".93" stroke="#111"/>`;
+    for (const { b, l } of sat) {
+      s += kare(23, v + 14, b, 26) + l.map((t, i) => `<text x="46" y="${v + 21 + i * 27}" font-family="Times New Roman, Times, serif" font-size="23" font-weight="bold">${kacis(t)}</text>`).join('');
+      v += l.length * 27 + 7;
+    }
+    return { s: s + '</g>', sol: n === 0 };
+  }
+  // Times New Roman kalın 23 punto için yaklaşık yazı genişliği.
+  const en = s => [...s].reduce((a, c) => a + (c === ' ' ? 6 : /[\p{Lu}\d]/u.test(c) ? 17.5 : 11.5), 0);
+  function sar(ad) {
+    const l = []; for (const s of ad.split(' ')) { if (l.length && (l.at(-1) + ' ' + s).length <= 28) l[l.length - 1] += ' ' + s; else l.push(s); }
+    return l;
   }
   // Görüntü üzerindeki işaretler: canlı ekranda ve raporda aynı çizim kullanılır.
   function svg(k, g, canli = null, adlar = null) {
     const xy = izdusum(g), cizgi = cizgiSvg(k, xy), bs = binalar(k).map(b => ({ ...b, a: cizgi ? null : b.a, ...(adlar ? { ekip: null } : {}) })), m = olcek(g) * Math.cos((2 * Math.atan(Math.exp(g.y * Math.PI / S)) - Math.PI / 2)), cubuk = [500, 200, 100, 50, 20].find(v => v / m < 220);
-    let s = symbols(bs, xy) + cizgi;
-    if (adlar) s += adlar.map((ad, i) => bs[i]?.q && ad ? etiket(ad+(bs[i].tur==='isaret'?'':bs[i].tur==='tahmin'?' · Tahmini (12 m)':' · Yaklaşık nokta'), ...xy(bs[i].q)) : '').join('');
+    let s = symbols(bs, xy, cizgi, adlar ? 26 : 22), sol = false;
+    if (adlar) { const l = liste(bs, adlar, kose(k).map(xy)); s += l.s; sol = l.sol; }
     else if (!bs.some(b => b.ekip) && valid(k.konum)) s = ben(...xy(k.konum)) + s;
     if (canli?.q) { const [x, y] = xy(canli.q); s = (canli.yon === null ? '' : isin(x, y, canli.yon)) + ben(x, y) + s; }
     const yazi = `font-family="Arial" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke"`;
-    s += `<g transform="translate(${W - 34} 20)"><path d="M0 0L-11 30L0 23L11 30Z" fill="#fff" stroke="#000" stroke-width="1.5"/><text y="50" text-anchor="middle" font-size="18" font-weight="bold" ${yazi}>K</text></g>`;
+    s += `<g transform="translate(${sol ? 34 : W - 34} 20)"><path d="M0 0L-11 30L0 23L11 30Z" fill="#fff" stroke="#000" stroke-width="1.5"/><text y="50" text-anchor="middle" font-size="18" font-weight="bold" ${yazi}>K</text></g>`;
     s += `<path d="M20 ${H - 40}v8h${(cubuk / m).toFixed(0)}v-8" fill="none" stroke="#000" stroke-width="5"/><path d="M20 ${H - 40}v8h${(cubuk / m).toFixed(0)}v-8" fill="none" stroke="#fff" stroke-width="2.5"/><text x="26" y="${H - 42}" font-size="17" font-weight="bold" ${yazi}>${cubuk} m</text>`;
     const atif = String(g.kaynak).replace(/[<>&"]/g, '');
     s += `<rect y="${H - 22}" width="${W}" height="22" fill="#000" fill-opacity=".55"/><text x="${W - 8}" y="${H - 6}" text-anchor="end" font-family="Arial" font-size="14" fill="#fff">Görüntü: ${atif}</text>`;

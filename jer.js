@@ -213,6 +213,7 @@ const JER = (() => {
   const { zip, xe, boyut } = RAPOR.arac;
   const kos = (s, o = {}) => String(s).split(/(\*\*.+?\*\*)/).filter(Boolean).map(t => { const k = /^\*\*.+\*\*$/.test(t); return `<w:r><w:rPr>${o.kalin || k ? '<w:b/>' : ''}${o.egik ? '<w:i/>' : ''}${o.alti ? '<w:u w:val="single"/>' : ''}${o.boy ? `<w:sz w:val="${o.boy}"/><w:szCs w:val="${o.boy}"/>` : ''}</w:rPr>` + (k ? t.slice(2, -2) : t).split('\n').map((v, i) => (i ? '<w:br/>' : '') + `<w:t xml:space="preserve">${xe(v)}</w:t>`).join('') + '</w:r>'; }).join('');
   const P = (s, o = {}) => `<w:p><w:pPr>${o.birlikte ? '<w:keepNext/>' : ''}${o.madde ? '<w:ind w:left="0" w:firstLine="709"/>' : ''}<w:spacing w:before="${o.once ?? 0}" w:after="${o.sonra ?? 100}"/>${!o.madde && o.girinti ? '<w:ind w:firstLine="709"/>' : ''}<w:jc w:val="${o.hiza || 'both'}"/></w:pPr>${kos((o.madde ? '➢ ' : '') + s, o)}</w:p>`;
+  const birlikte = x => x.replace(/<w:pPr>(?!<w:keepNext\/>)/g, '<w:pPr><w:keepNext/>');
   const G = s => P(s, { girinti: true });
   const B = s => P(s, { kalin: true, alti: true, girinti: true, birlikte: true, once: 200 });
   const hucre = (v, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.genis ? `<w:gridSpan w:val="${o.genis}"/>` : ''}${o.dikey ? '<w:textDirection w:val="btLr"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${o.ham || P(v, { hiza: o.hiza || 'left', kalin: o.kalin, boy: o.boy || 20, sonra: 0 })}</w:tc>`;
@@ -236,7 +237,7 @@ const JER = (() => {
       for (let i = 0; i < liste.length; i += 2) {
         const cift = liste.slice(i, i + 2), oran = [];
         for (const x of cift) { const [w, h] = await boyut(x.blob); oran.push(w / h); }
-        const boy = Math.min((EN - ARA) / oran.reduce((a, b) => a + b), cift.length === 1 ? 3300000 : 3000000), r = [];
+        const boy = Math.min((EN - ARA) / oran.reduce((a, b) => a + b), cift.length === 1 ? 2600000 : 2400000), r = [];
         for (const x of cift) r.push(await resim(x.blob, EN, boy));
         g.push(orta(r.join('<w:r><w:rPr><w:sz w:val="8"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>')));
       }
@@ -280,7 +281,7 @@ const JER = (() => {
       for (const [i, b] of k.binalar.entries()) {
         binaParagraflari(b,i,d,ortak).forEach((s,n)=>g.push(G((n?'':`**3.${++no}.** `)+s)));
         await fotolar(r.fotolar.filter(x => (x.bina ?? 0) === i));
-        if (!i && r.uydu) g.push(orta(await resim(r.uydu, 5400000, 4050000)));
+        if (!i && r.uydu) g.push(orta(await resim(r.uydu, 4560000, 3420000)));
       }
       if (cok && ortak.ek) {
         g.push(P('İnceleme alanına ilişkin ortak öneriler', { kalin: true, birlikte: true }));
@@ -294,16 +295,19 @@ const JER = (() => {
       ...l.flatMap(x => (binaKisi(x.b).length ? binaKisi(x.b) : [{ ad: '' }]).map(p => satir([String(++sira), p.ad ? kisiEtiket(p) : '[isim girilmemiş]', p.baba ? adYaz(p.baba) : '', x.karar || '[seçilmemiş]', yerAd(x.koy) + (mahalleMi(x.koy) ? ' Mah.' : '')].map((v, i) => hucre(v, G5[i], { hiza: i === 1 ? 'left' : 'center' })))))]));
     g.push(B('4. SONUÇ VE ÖNERİLER:'));
     const s = sonuc(d, l); g.push(G(s.giris)); for (const m of s.p) g.push(P(m, { madde: true }));
-    // İmza ve onay
+    // İmza ve onay: ekip ve onay tablosu sayfa sonunda bölünmez, sığmazsa birlikte sonraki sayfaya geçer.
+    const im = [];
     const ekip = [...new Set(d.etutler.flatMap(k => k.ekip))];
-    g.push(P('', { sonra: 300 }));
-    for (let i = 0; i < ekip.length; i += 3) { const x = ekip.slice(i, i + 3), uz = x.map(a => Math.max(16, adYaz(a).length)), top = uz.reduce((a, b) => a + b), gw = uz.map(u => Math.floor(9638 * u / top)); g.push(tablo(gw, [satir(x.map((a, n) => hucre(`\n\n${adYaz(a)}\n${(d.unvan[a] || '').replace(/ mühendisi$/i, ' Müh.')}`, gw[n], { hiza: 'center', boy: 20 })))], { cizgisiz: true })); }
-    g.push(P('', { sonra: 300 }));
+    im.push(P('', { sonra: 300 }));
+    for (let i = 0; i < ekip.length; i += 3) { const x = ekip.slice(i, i + 3), uz = x.map(a => Math.max(16, adYaz(a).length)), top = uz.reduce((a, b) => a + b), gw = uz.map(u => Math.floor(9638 * u / top)); im.push(tablo(gw, [satir(x.map((a, n) => hucre(`\n\n${adYaz(a)}\n${(d.unvan[a] || '').replace(/ mühendisi$/i, ' Müh.')}`, gw[n], { hiza: 'center', boy: 20 })))], { cizgisiz: true })); }
+    im.push(P('', { sonra: 300 }));
     const G0 = [1700, 4238, 1850, 1850], yil = (d.raporTarihi || '').slice(0, 4) || '20..';
-    g.push(tablo(G0, [satir([hucre('T.C.\nRİZE VALİLİĞİ\nİL AFET VE ACİL DURUM MÜDÜRLÜĞÜ', 9638, { genis: 4, hiza: 'center', boy: 22 })]),
+    im.push(tablo(G0, [satir([hucre('T.C.\nRİZE VALİLİĞİ\nİL AFET VE ACİL DURUM MÜDÜRLÜĞÜ', 9638, { genis: 4, hiza: 'center', boy: 22 })]),
       satir(['', 'ADI SOYADI – ÜNVANI', 'TARİH', 'İMZA'].map((v, i) => hucre(v, G0[i], { hiza: 'center', boy: 22 }))),
       satir(['İNCELEME ve TASVİP', `${bos(d.subeAd, 'şube müdürü')}\n${d.subeUnvan || ''}`, `.../.../${yil}`, ''].map((v, i) => hucre(v, G0[i], { hiza: 'center', boy: 22 })), { yuk: 1100 }),
       satir([hucre(`\nTASDİK OLUNUR\n\n.../.../${yil}\n\n\n${bos(d.mudurAd, 'il müdürü')}\n${d.mudurUnvan || ''}`, 9638, { genis: 4, hiza: 'center', boy: 22 })])]));
+    const son = im.length - 1;
+    g.push(...im.map((x, i) => i < son ? birlikte(x) : x.replace(/<w:tr>.*?<\/w:tr>/gs, (t, yer) => x.indexOf('<w:tr>', yer + 1) < 0 ? t : birlikte(t))));
     const kenar = 'w:header="500" w:footer="500" w:gutter="0"/><w:pgNumType/>';
     const ref = '<w:footerReference w:type="default" r:id="rAlt"/>';
     const dikey = `<w:sectPr>${ref}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" ${kenar}</w:sectPr>`;

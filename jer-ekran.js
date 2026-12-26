@@ -26,7 +26,7 @@ const jerYerId = (id,i,k) => 'jer-koy/' + AFETLER.prefix(id) + i + '/' + k;
 const ortakAlan = ['afetTarihi','aydes','olurTarih','olurSayi'];
 async function jerAc(grup, istenen=AFETLER.secim(), etutId='') {
   const tum = await etutleriBirlesik();
-  jerHavuz = tum.filter(k=>jerGrup(k) && AFETLER.gecerli(k)).sort((a,b)=>(a.koy+a.etutTarihi).localeCompare(b.koy+b.etutTarihi,'tr'));
+  jerHavuz = tum.filter(k=>jerGrup(k) && AFETLER.gecerli(k)).sort((a,b)=>a.koy.localeCompare(b.koy,'tr') || (a.olusturma||'').localeCompare(b.olusturma||''));
   const ids = new Set(jerHavuz.map(k=>k.dosyaId || ''));
   if (!ids.size) return toast('Önce ilçesi ve köyü veya mahallesi seçilmiş bir etüt gerekir.');
   if (istenen!=='*' && !ids.has(istenen)) return toast('Bu seçim için yeri belirlenmiş etüt yok. Ana ekrandan dosya seçimini değiştir.');
