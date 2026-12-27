@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div><strong>Etüt ve JER</strong><small>Rize AFAD saha kaydı, sürüm 0.12.3</small></div>
+  <div><strong>Etüt ve JER</strong><small>Rize AFAD saha kaydı, sürüm 0.13.0</small></div>
   <div class="topbar-status">
     <span id="netBadge" class="badge">Hazırlanıyor</span>
     <button type="button" id="ekranAcikBtn" class="badge ekran-acik" aria-pressed="true" aria-label="Ekranı açık tut" aria-describedby="ekranAcikDurum">Ekran: hazırlanıyor</button>
@@ -39,7 +39,11 @@
       <div><h1 id="countTitle">0 etüt</h1><p id="countSub">Henüz kayıt yok.</p><p id="binaSayilari"></p></div>
       <button class="btn primary big" id="newBtn" type="button">＋ Yeni etüt</button>
     </div>
-    <button class="btn secondary wide" id="jerAcBtn" type="button">Jeolojik Etüt Raporu (JER) hazırla</button>
+    <div class="cikti-ana card" role="group" aria-labelledby="ciktiAnaAd">
+      <strong id="ciktiAnaAd">Çıktı al</strong>
+      <button class="btn secondary" id="teknikAcBtn" type="button">Teknik not<small>Tek etüt</small></button>
+      <button class="btn secondary" id="jerAcBtn" type="button">JER<small>Köy veya ilçe raporu</small></button>
+    </div>
     <div class="tools">
       <button class="btn secondary" id="ambBtn" type="button">AMB haritası</button>
       <button class="btn secondary" id="backupBtn" type="button">Yedekle</button>
@@ -151,7 +155,7 @@
     <div class="card form-card not-scope">
       <label for="notHedef" class="dosya-bas">Notun ait olduğu yer</label>
       <select id="notHedef"></select>
-      <p class="hint">Bir kez yazman yeterli. Bu notlar etüt raporunda ve JER’de birlikte kullanılır.</p>
+      <p class="hint">Bir kez yazman yeterli. Bu notlar teknik notta ve JER’de birlikte kullanılır.</p>
       <div id="notKalip"></div>
     </div>
     <div class="card form-card" id="notHasarKutu">
@@ -186,14 +190,14 @@
     <button type="button" class="btn primary wide" id="ileriBtn"></button>
     <div class="card form-card">
       <h3>Çıktı</h3>
-      <div class="ikili" role="group" aria-label="Çıktı türü"><button type="button" id="ciktiEtut" aria-pressed="true">Etüt raporu</button><button type="button" id="ciktiJer" aria-pressed="false">JER</button></div>
+      <div class="ikili" role="group" aria-label="Çıktı türü"><button type="button" id="ciktiEtut" aria-pressed="true">Teknik not</button><button type="button" id="ciktiJer" aria-pressed="false">JER</button></div>
       <div id="ciktiEtutKutu">
       <label class="tc-opsiyon"><input id="tcRapor" type="checkbox"> Yetkili rapora T.C. kimlik numaralarını da ekle</label>
       <div id="dilekceRapor" hidden>
         <label class="tc-opsiyon"><input id="dilekceGoruntu" type="checkbox"> Dilekçe sayfalarının görüntüsünü de ekle</label>
         <p id="dilekceRaporNot" class="hint" role="status"></p>
       </div>
-      <button type="button" class="btn primary wide" id="wordBtn">Word raporu oluştur (.docx)</button>
+      <button type="button" class="btn primary wide" id="wordBtn">Teknik not oluştur (.docx)</button>
       <p class="hint">Bina, kat ve kişi tablosunu, fotoğrafları ve ekibin imza alanlarını içerir.</p>
       </div>
       <div id="ciktiJerKutu" hidden>
@@ -289,6 +293,13 @@
   <div class="map-foot"><button type="button" class="btn secondary" id="jerKml">Bina noktaları (KML)</button><button type="button" class="btn primary" id="jerYap">JER oluştur (.docx)</button></div>
 </dialog>
 
+<dialog id="teknikDialog" class="sheet" aria-labelledby="teknikBaslik">
+  <div class="map-head"><strong id="teknikBaslik" tabindex="-1" autofocus>Teknik not</strong><button type="button" class="btn onbrand" data-close>Kapat</button></div>
+  <div class="teknik-ust"><p class="hint">Teknik notu istediğin etüde dokun. Aynı bilgilerle sonra JER de alabilirsin.</p>
+  <label class="tc-opsiyon"><input id="teknikTc" type="checkbox"> T.C. kimlik numaralarını da ekle</label>
+  <p class="hint" id="teknikDurum" role="status"></p></div>
+  <div id="teknikList" class="yedek-liste"></div>
+</dialog>
 <dialog id="yedekDialog" class="sheet" aria-labelledby="yedekBaslik">
   <h2 id="yedekBaslik" tabindex="-1" autofocus>Yedeklenecek etütleri seç</h2>
   <div class="sheet-head"><button type="button" class="btn secondary small" id="yedekHepsi"></button><button type="button" class="btn ghost" data-close>Kapat</button></div>
