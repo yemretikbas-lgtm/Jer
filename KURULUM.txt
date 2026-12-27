@@ -1,11 +1,11 @@
-ETÜT VE JER v0.13.0
+ETÜT VE JER v0.13.1
 Rize saha etütleri ve Jeolojik Etüt Raporu
 
 GÜNCELLEME
 
 1. Mevcut Etüt ve JER uygulamasında “Yedekle” ile bütün etütleri seçin. JSON dosyasını cihazda güvenli bir yere kaydedin.
 2. ZIP’i açın. İçindeki dosyaların tamamını, mevcut Etüt ve JER deposunda index.html dosyasının bulunduğu dizine yükleyin. Yeni afet.js, word-oku.js ve jszip.min.js dosyalarını da ekleyin. Değişiklikleri kaydedin.
-3. Yayın güncellendiğinde uygulamayı aynı cihazdan ve aynı adresten internet bağlıyken açın. Üstte 0.13.0 sürümünü kontrol edin. Gerekirse uygulamayı kapatıp açın. Tarayıcı verilerini silmeyin.
+3. Yayın güncellendiğinde uygulamayı aynı cihazdan ve aynı adresten internet bağlıyken açın. Üstte 0.13.1 sürümünü kontrol edin. Gerekirse uygulamayı kapatıp açın. Tarayıcı verilerini silmeyin.
 4. Eski etütler ve taslaklar “Dosyasız etütler” içinde görünür. Kayıtlar yerindeyse yedeği yeniden yüklemeniz gerekmez.
 
 İLK KURULUM

@@ -619,7 +619,7 @@ function dosyaHazir(blob,ad,baslik,not=''){
   if(!$('dosyaDialog').open)$('dosyaDialog').showModal();
 }
 $('dosyaPaylas').onclick=()=>navigator.share({files:[dosya]}).catch(x=>{if(x?.name==='AbortError')return;console.warn('Paylaşılamadı',x);$('dosyaNot').textContent='Paylaşım açılamadı. "Telefona indir"e dokun.';});
-function raporAd(k,uzanti){return 'Etut_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
+function raporAd(k,uzanti){return 'Teknik_Not_'+(k.ilce||'Rize').replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_-]/g,'_')+'_'+(k.etutTarihi||gun())+'_'+k.id.slice(0,8)+'.'+uzanti;}
 $('haritaInput').onchange=async ev=>{
   const f=ev.target.files[0],k=e; ev.target.value='';if(!f||!k)return;
   if(!['image/jpeg','image/png'].includes(f.type))return toast('JPG veya PNG görüntüsü seçin.');
@@ -635,7 +635,7 @@ async function uyduRapor(k,adlar=null){
   await sureli(uyduAl(k),20000,'Uydu').catch(x=>console.warn(x));
   return SAHA.kapsar(k.uydu,k)?{...k.uydu,blob:await SAHA.raporGorsel(k,{...k.uydu,blob:await gorselOku(k.uydu.gid)},adlar)}:null;
 }
-async function raporYap(k){
+async function raporYap(k,tc){
   // Görüntüler her raporda kayıttan yeniden okunur.
   let eksikFoto=0;const fotolar=[];
   for(const f of k.fotolar)try{fotolar.push({...f,blob:await fotoGorsel(f)});}catch(x){console.warn(x);eksikFoto++;}
@@ -649,7 +649,7 @@ async function raporYap(k){
     uydu=await uyduRapor(k);
   }
   // Dilekçe metni ek olarak girer; güvenilir okunamayan metin yerine sayfanın okunamadığı yazılır.
-  let dilekce=null,eksikDilekce=0;const tc=$('tcRapor').checked;
+  let dilekce=null,eksikDilekce=0;
   if(k.dilekce){
     dilekce=[];const gorsel=goruntuGirer(k.dilekce);
     for(const s of k.dilekce.sayfalar){
@@ -662,24 +662,50 @@ async function raporYap(k){
   return {blob:await RAPOR.word({...k,fotolar,haritaGorsel,...(afetDosya?{afetTarihi:afetDosya.afetTarihi,aydes:afetDosya.aydes}:{})},{harita,roles,tc,sketch,uydu,dilekce}),eksikFoto,eksikDilekce,eksikGorsel:!uydu&&!k.haritaGorsel};
 }
 let raporSuruyor=false;
+async function teknikNot(k,tc){
+  try{return await sureli(raporYap(k,tc),60000,'Teknik not');}
+  catch(x){
+    console.warn('Teknik not yeniden deneniyor',x);
+    return sureli(raporYap(k,tc),60000,'Teknik not');
+  }
+}
+function teknikHazir(k,r){
+  dosyaHazir(r.blob,raporAd(k,'docx'),'Teknik not hazır',(r.eksikFoto?r.eksikFoto+' fotoğraf okunamadı ve rapora girmedi. ':'')+(r.eksikDilekce?'Dilekçenin '+r.eksikDilekce+' sayfasının ne metni ne görüntüsü rapora girdi. ':'')+(r.eksikGorsel?'Uydu görüntüsü eklenemedi. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):''));
+}
 $('wordBtn').onclick=async ()=>{
   if(!e||raporSuruyor)return;
-  const k=e,b=$('wordBtn'),yazi=b.textContent;raporSuruyor=true;b.disabled=true;b.textContent='Rapor hazırlanıyor…';
+  const k=e,b=$('wordBtn'),yazi=b.textContent;raporSuruyor=true;b.disabled=true;b.textContent='Teknik not hazırlanıyor…';
   try{
     await sureli(fotoKuyruk,30000,'Fotoğraf').catch(x=>console.warn(x));
     if(k.dilekce?.sayfalar.some(s=>s.metin===null))await sureli(dilekceKuyruk,60000,'Dilekçe').catch(x=>console.warn(x));
     // Kayıt gecikse de rapor ekrandaki bilgilerle hazırlanır.
     await sureli((async()=>taslagiSakla())(),5000,'Taslak').catch(x=>console.warn(x));
-    let r;
-    try{r=await sureli(raporYap(k),60000,'Rapor');}
-    catch(x){
-      console.warn('Rapor yeniden deneniyor',x);
-      r=await sureli(raporYap(k),60000,'Rapor');
-    }
-    if(e!==k)return;
-    dosyaHazir(r.blob,raporAd(k,'docx'),'Word raporu hazır',(r.eksikFoto?r.eksikFoto+' fotoğraf okunamadı ve rapora girmedi. ':'')+(r.eksikDilekce?'Dilekçenin '+r.eksikDilekce+' sayfasının ne metni ne görüntüsü rapora girdi. ':'')+(r.eksikGorsel?'Uydu görüntüsü eklenemedi. '+(k.konum?'İnternet varken yeniden oluştur.':'Önce konum al.'):''));
-  }catch(x){console.error(x);toast('Rapor oluşturulamadı: '+(x?.message||'bilinmeyen hata'));}
+    const r=await teknikNot(k,$('tcRapor').checked);
+    if(e===k)teknikHazir(k,r);
+  }catch(x){console.error(x);toast('Teknik not oluşturulamadı: '+(x?.message||'bilinmeyen hata'));}
   finally{raporSuruyor=false;b.disabled=false;b.textContent=yazi;}
+};
+// Ana ekrandan, etüdü açmadan teknik not.
+$('teknikAcBtn').onclick=async()=>{
+  const l=AFETLER.ana(await etutleriBirlesik()).sort((a,b)=>(b.guncelleme||b.olusturma).localeCompare(a.guncelleme||a.olusturma));
+  if(!l.length)return toast('Önce bir etüt gir.');
+  const ilceler=[...new Set(l.map(k=>k.ilce||''))].sort((a,b)=>a.localeCompare(b,'tr'));
+  $('teknikList').innerHTML=ilceler.map(i=>`<label class="grup">${esc(i||'İlçesi girilmemiş')}</label>`+l.filter(k=>(k.ilce||'')===i).map(k=>`<button type="button" data-teknik="${esc(k.id)}">${esc([kisiler(k)[0]?.ad,k.koy].filter(Boolean).join(' · ')||'İsimsiz etüt')}<span>${esc([k.afet,k.etutTarihi&&gunYaz(k.etutTarihi),k.binalar.length+' bina',k._taslak&&'taslak'].filter(Boolean).join(' · '))}</span></button>`).join('')).join('');
+  $('teknikTc').checked=false;$('teknikDurum').textContent='';
+  $('teknikDialog').showModal();
+};
+$('teknikList').onclick=async ev=>{
+  const b=ev.target.closest('[data-teknik]');if(!b||raporSuruyor)return;
+  const kutu=[...$('teknikList').querySelectorAll('button')];
+  raporSuruyor=true;kutu.forEach(x=>x.disabled=true);$('teknikDurum').textContent='Teknik not hazırlanıyor…';
+  try{
+    const k=(await etutleriBirlesik()).find(x=>x.id===b.dataset.teknik);
+    if(!k)throw Error('Etüt bulunamadı');
+    if(eskiBicim(k))throw Error('Bu eski kayıt. Önce etüdü bir kez açıp kaydet');
+    const r=await teknikNot(k,$('teknikTc').checked);
+    if($('teknikDialog').open)teknikHazir(k,r);
+  }catch(x){console.error(x);toast('Teknik not oluşturulamadı: '+(x?.message||'bilinmeyen hata'));}
+  finally{raporSuruyor=false;kutu.forEach(x=>x.disabled=false);$('teknikDurum').textContent='';}
 };
 
 // --- GPS ---
